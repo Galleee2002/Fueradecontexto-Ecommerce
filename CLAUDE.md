@@ -11,7 +11,7 @@ E-commerce de prendas personalizadas con estampas de la marca "Fuera de contexto
 
 ## Stack (decidido)
 
-* Backend: Laravel. Arquitectura: Inertia.js con React en un solo proyecto.
+* Backend: Laravel, con Eloquent como ORM. Arquitectura: Inertia.js con React en un solo proyecto.
 * Frontend: React + TypeScript.
 * Validaciones: Zod. Estado del configurador y carrito: Zustand. Formularios (checkout y ABM): React Hook Form con zodResolver.
 * Base de datos: Neon (PostgreSQL).
@@ -47,7 +47,7 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 * Tamaños de estampa: 10 cm, 20×30, 30×40 y 40×50.
 * 40×50 no se permite en el frente, solo en el dorso.
 * En las mangas no se permiten estampas grandes.
-* La ubicación exacta (mangas, pecho izquierdo o derecho, etc.) es un campo de texto libre del cliente, no una variante.
+* La ubicación es una zona de lista cerrada (frente centro, pecho izquierdo o derecho, espalda centro, mangas izquierda o derecha), obligatoria. No es variante: no afecta stock. Además, el cliente puede describir la ubicación en un texto libre opcional, con el texto de ayuda "Describí con precisión dónde te gustaría la estampa/s, no es obligatorio pero nos ayuda para una mejor experiencia de compra".
 * Varias estampas por prenda: solo en remeras y buzos.
 * Imagen del cliente: PNG sin fondo, con la mejor resolución posible. Validar formato y resolución mínima.
 * La vista previa superpone la estampa sobre la prenda en la ubicación elegida, escalada a su tamaño real.

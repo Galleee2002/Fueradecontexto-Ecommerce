@@ -48,12 +48,12 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 |---|---|
 | `product_types` | Tipos de prenda: `code` (`remera`, `buzo_redondo`, `buzo_capucha`, `gorra`, `cubrecalzado`), `base_price`, `customizable`, `allows_multiple_prints`. |
 | `products` | Modelo comercial (ej. "Remera clásica"): `product_type_id`, nombre, descripción, `active`, `weight_grams`, medidas en cm (nullable hasta tenerlas). |
-| `product_variants` | Talle + color: `product_id`, `size`, `color`, `stock` (entero ≥ 0), `sku` único. |
+| `product_variants` | Talle + color: `product_id`, `size`, `color`, `stock` (entero ≥ 0). |
 | `print_sizes` | Tamaños de estampa: `code` (`10cm`, `20x30`, `30x40`, `40x50`), `surcharge`, `allowed_front`, `allowed_back`, `allowed_sleeve`. |
 | `design_images` | Imágenes subidas por el cliente: `id` (UUID), `path` en R2, `width_px`, `height_px`, `expires_at` (nulo cuando se usa en un pedido). |
 | `orders` | `public_token` (UUID), `status`, `subtotal`, `shipping_cost`, `total`, datos de contacto (`first_name`, `last_name`, `email`, `phone`), `shipping_method`, dirección (`postal_code`, `province`, `city`, `street`, `street_number`, `apartment` y `notes` nullable) o sucursal elegida (`branch_id`, `branch_name`), `mp_payment_id` (único), `needs_review` (booleano). |
 | `order_items` | Copia de la compra: `product_variant_id`, nombre, talle, color, `unit_price`, `quantity`. |
-| `order_item_prints` | Estampas de cada ítem: `order_item_id`, `print_size_id`, `design_image_id`, `side` (`front`, `back`, `sleeve`), `placement` (texto libre). |
+| `order_item_prints` | Estampas de cada ítem: `order_item_id`, `print_size_id`, `design_image_id`, `zone` (obligatoria, lista cerrada: `front_center`, `front_left_chest`, `front_right_chest`, `back_center`, `sleeve_left`, `sleeve_right`; decisión cerrada con la dueña), `side` (`front`, `back`, `sleeve`, derivado de `zone`), `placement` (texto opcional, hasta 120 caracteres). La zona no es variante: no entra en stock. |
 | `stock_alerts` | Avisos de reposición: `email`, `product_variant_id`, con restricción única por par. Se borran al enviarse. |
 | `settings` | Parámetros editables: `key`, `value`. Ej.: `shipping_free_from` = 50000. |
 | `users` (campo nuevo) | `is_admin` booleano, por defecto `false`. |
@@ -110,15 +110,15 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 **Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
 
 **Especificación técnica:**
-- Tamaños permitidos por zona:
-  - **Frente:** 10 cm, 20×30 y 30×40. No se permite 40×50.
-  - **Dorso:** todos los tamaños.
-  - **Mangas:** solo 10 cm, hasta definir qué tamaños se consideran grandes (ver sección 6).
+- Tamaños permitidos por zona (`zone`). Las reglas viven en `print_sizes.allowed_*` (sección 8); acá se listan como referencia:
+  - **Frente** (`front_center`, `front_left_chest`, `front_right_chest`): 10 cm, 20×30 y 30×40. No se permite 40×50.
+  - **Dorso** (`back_center`): todos los tamaños.
+  - **Mangas** (`sleeve_left`, `sleeve_right`): solo 10 cm, hasta definir qué tamaños se consideran grandes (ver sección 6).
 - Varias estampas por prenda solo en remeras y buzos (`allows_multiple_prints`). Gorra: una estampa como máximo (propuesta). Cubrecalzado: ninguna.
 - Imagen: `image/png` con canal alfa, es decir, fondo transparente. Resolución mínima por lado (propuesta): `cm ÷ 2,54 × 150` px según el tamaño elegido. Ejemplos: 10 cm → 591 px; 40×50 → 2362 × 2953 px.
 - Tamaño máximo de archivo: 10 MB (propuesta).
 - Endpoint `POST /diseños/imagenes`: guarda el archivo en R2 (driver S3) y crea un registro en `design_images` con `expires_at = ahora + 24 h`. Al crear el pedido, `expires_at` pasa a nulo. Un job programado borra las imágenes vencidas sin pedido.
-- Ubicación: texto libre de 3 a 120 caracteres (propuesta), sin HTML.
+- Ubicación: `zone` obligatoria, de la lista cerrada de la sección 3. `placement` opcional, de 0 a 120 caracteres (propuesta), sin HTML. Si viene vacío se guarda como nulo.
 
 **Comportamiento esperado:**
 - Respuesta exitosa: `{ id, url, width_px, height_px }`.
@@ -307,8 +307,8 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 **Especificación técnica:**
 - Store Zustand en `resources/js/stores/design.ts`:
   - `productId`, `variantId`.
-  - `prints: Print[]`, donde `Print = { id, printSize, side, placement, designImageId, imageUrl, widthPx, heightPx }`.
-- Schema Zod en `resources/js/schemas/design.ts` con las mismas reglas de B3. Las reglas por zona son constantes compartidas que alimentan las opciones del formulario.
+  - `prints: Print[]`, donde `Print = { id, printSize, zone, side, placement, designImageId, imageUrl, widthPx, heightPx }`.
+- Schema Zod en `resources/js/schemas/design.ts`. Las reglas por zona y tamaño no se copian en el front: llegan desde el servidor como props de Inertia (sección 8) y el schema se arma con esos datos. El servidor vuelve a validar al guardar.
 - Subida de imagen: al seleccionarla se envía a `POST /diseños/imagenes` (B3). El store guarda `designImageId` y `url`, no el archivo.
 - `DesignPreview.tsx` superpone la imagen sobre la foto de la prenda. Escala: `px_por_cm = ancho_prenda_px ÷ ancho_prenda_cm`. El `ancho_prenda_cm` viene del producto. Hasta tener las medidas, se usa un valor provisorio por tipo.
 - El precio mostrado usa la misma fórmula que B4, solo como referencia.
@@ -317,6 +317,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 - Las opciones no permitidas (por ejemplo 40×50 en el frente) aparecen deshabilitadas con el motivo visible.
 - Imagen por debajo de la resolución mínima o sin fondo transparente: error antes de subirla. Las dimensiones se leen en el navegador. La transparencia la valida el servidor.
 - Cambiar tamaño o ubicación actualiza la vista previa al instante.
+- El campo `placement` muestra este texto de ayuda: "Describí con precisión dónde te gustaría la estampa/s, no es obligatorio pero nos ayuda para una mejor experiencia de compra".
 - Si la subida falla, la estampa no se agrega y el cliente puede reintentar.
 
 **Cumplimiento:**
@@ -447,6 +448,8 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 - **Compra sin cuenta.** Se permite comprar sin registrarse. El formulario de datos de contacto y envío es obligatorio: sin datos completos no se crea el pedido, así el pedido siempre tiene la información necesaria para despachar.
 - **Almacenamiento de imágenes:** Cloudflare R2 mediante el driver S3 de Laravel.
 - **Pagos:** Mercado Pago Checkout Pro, con pago total anticipado. La confirmación llega por webhook, nunca desde el front.
+- **ORM:** Eloquent.
+- **Zonas de estampa:** la lista de zonas es una constante de código, única y compartida por el backend. Las reglas de tamaño por zona son datos (columnas `allowed_*` de `print_sizes`), y el front las recibe desde el servidor con Inertia. No hay copia de las reglas en el código del front.
 
 ---
 
