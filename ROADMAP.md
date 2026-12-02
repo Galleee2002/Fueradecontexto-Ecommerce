@@ -1,0 +1,468 @@
+# Roadmap: Fuera de contexto
+
+Hoja de ruta del MVP del e-commerce de prendas personalizadas. Se divide en **backend** (Laravel) y **frontend** (Inertia + React + TypeScript).
+
+Cada hito tiene tres partes:
+- **Objetivo:** qué resuelve.
+- **Especificación técnica y comportamiento esperado:** cómo se implementa y cómo responde en casos normales y de error.
+- **Cumplimiento:** criterios verificables. El hito está terminado cuando se cumplen todos.
+
+Fuente de verdad del alcance: [CLAUDE.md](CLAUDE.md). Si este documento y CLAUDE.md difieren, manda CLAUDE.md. Lo marcado como **(propuesta)** es una decisión técnica que se puede revisar.
+
+**Estado:** ✅ Hecho · 🔄 En curso · ⬜ Pendiente
+
+---
+
+## 1. Alcance del MVP
+
+| # | Funcionalidad MVP | Backend | Frontend |
+|---|---|---|---|
+| 1 | Catálogo con variantes, talle, color y stock | B2 | F2 |
+| 2 | Configurador con estampa, tamaño, ubicación y vista previa | B3 | F3 |
+| 3 | Carrito y checkout con Mercado Pago | B4, B6 | F4, F5 |
+| 4 | Cotización de envío con Correo Argentino | B5 | F5 |
+| 5 | Panel de administración básico | B8 | F6 |
+| Transversal | Pedidos y postventa | B7 | F6, F7 |
+| Base | Entorno y base visual | B1 | F1 |
+
+Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la sección 9.
+
+---
+
+## 2. Estado actual
+
+- **Base del proyecto:** Laravel 13 con Inertia (servidor y adaptador de React), React + TypeScript y Tailwind 4 conectados con Vite. Página de prueba `Home`.
+- **Dependencias del stack instaladas:** Zod, Zustand, React Hook Form con `@hookform/resolvers`, SDK de Mercado Pago y driver S3 para Cloudflare R2.
+- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada y migraciones base aplicadas (`users`, `cache`, `jobs`). Son 9 tablas en total.
+- **Host de Neon:** `DB_HOST` apunta al host directo, no al pooler. El pooler falla con migraciones (SQLSTATE 25P02).
+- **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
+- **Tests:** `php artisan test` pasa. Usa SQLite en memoria, definido en `phpunit.xml`.
+
+---
+
+## 3. Modelo de datos (propuesta)
+
+Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
+
+| Tabla | Contenido clave |
+|---|---|
+| `product_types` | Tipos de prenda: `code` (`remera`, `buzo_redondo`, `buzo_capucha`, `gorra`, `cubrecalzado`), `base_price`, `customizable`, `allows_multiple_prints`. |
+| `products` | Modelo comercial (ej. "Remera clásica"): `product_type_id`, nombre, descripción, `active`, `weight_grams`, medidas en cm (nullable hasta tenerlas). |
+| `product_variants` | Talle + color: `product_id`, `size`, `color`, `stock` (entero ≥ 0), `sku` único. |
+| `print_sizes` | Tamaños de estampa: `code` (`10cm`, `20x30`, `30x40`, `40x50`), `surcharge`, `allowed_front`, `allowed_back`, `allowed_sleeve`. |
+| `design_images` | Imágenes subidas por el cliente: `id` (UUID), `path` en R2, `width_px`, `height_px`, `expires_at` (nulo cuando se usa en un pedido). |
+| `orders` | `public_token` (UUID), `status`, `subtotal`, `shipping_cost`, `total`, datos de contacto (`first_name`, `last_name`, `email`, `phone`), `shipping_method`, dirección (`postal_code`, `province`, `city`, `street`, `street_number`, `apartment` y `notes` nullable) o sucursal elegida (`branch_id`, `branch_name`), `mp_payment_id` (único), `needs_review` (booleano). |
+| `order_items` | Copia de la compra: `product_variant_id`, nombre, talle, color, `unit_price`, `quantity`. |
+| `order_item_prints` | Estampas de cada ítem: `order_item_id`, `print_size_id`, `design_image_id`, `side` (`front`, `back`, `sleeve`), `placement` (texto libre). |
+| `stock_alerts` | Avisos de reposición: `email`, `product_variant_id`, con restricción única por par. Se borran al enviarse. |
+| `settings` | Parámetros editables: `key`, `value`. Ej.: `shipping_free_from` = 50000. |
+| `users` (campo nuevo) | `is_admin` booleano, por defecto `false`. |
+
+**Convenciones:**
+- Montos en pesos enteros (ARS, sin decimales). No usar `float`.
+- Toda operación sobre stock o estado de pedido ocurre dentro de una transacción.
+- Los pedidos se identifican ante el cliente por `public_token`, nunca por el id numérico.
+- Compra sin cuenta: `orders` no referencia usuarios. Todos los datos necesarios para despachar se guardan en el pedido.
+- Precios, recargos y umbrales salen de la base o de `settings`. No hay constantes de precio en el código.
+
+---
+
+## 4. Backend (Laravel)
+
+### B1. Entorno y base de datos: ✅
+**Objetivo:** dejar el proyecto listo para desarrollar sobre PostgreSQL (Neon).
+
+**Especificación técnica:**
+- `DB_CONNECTION=pgsql` y `DB_SSLMODE=require`. Las credenciales viven solo en `.env`, que está ignorado por git.
+- `.env.example` tiene las claves sensibles vacías. Los valores de los drivers son los de Laravel (`database`, `null`).
+- Migraciones: `php artisan migrate`, con `DB_HOST` apuntando al host directo.
+
+**Comportamiento esperado:**
+- Si `.env` no tiene credenciales válidas, `migrate` falla con error de conexión. No hay respaldo en SQLite fuera de los tests.
+
+**Cumplimiento:**
+- [x] Las migraciones corren sin errores contra Neon.
+- [x] Credenciales solo en `.env`. `.env.example` sin secretos.
+- [x] `php artisan test` pasa.
+
+### B2. Catálogo, variantes y stock: ⬜
+**Objetivo:** modelar prendas, talles, colores y stock.
+
+**Especificación técnica:**
+- Modelos Eloquent: `ProductType`, `Product`, `ProductVariant`, `PrintSize`.
+- Seeder con los cinco tipos de prenda, los cuatro tamaños de estampa con su recargo y productos de prueba.
+- Cubrecalzado: `customizable = false`, precio único, sin estampas.
+- Gorra: precio base provisorio en el seeder hasta definirlo.
+- Stock: `product_variants.stock` con `CHECK (stock >= 0)` en la migración y validación `min:0` en el request.
+
+**Comportamiento esperado:**
+- Una variante con stock 0 figura como "sin stock" en el catálogo y en el admin.
+- Cuando el stock pasa de 0 a mayor que 0, se dispara el envío de avisos de `stock_alerts` (B7).
+- Una estampa nunca modifica `stock`.
+
+**Cumplimiento:**
+- [ ] Los cinco tipos y los cuatro tamaños se cargan con el seeder.
+- [ ] No hay precios ni recargos como constantes en el código.
+- [ ] Un test verifica que agregar estampas no cambia el stock.
+- [ ] El stock negativo se rechaza en la base y en la validación.
+
+### B3. Configurador: estampas e imágenes: ⬜
+**Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
+
+**Especificación técnica:**
+- Tamaños permitidos por zona:
+  - **Frente:** 10 cm, 20×30 y 30×40. No se permite 40×50.
+  - **Dorso:** todos los tamaños.
+  - **Mangas:** solo 10 cm, hasta definir qué tamaños se consideran grandes (ver sección 6).
+- Varias estampas por prenda solo en remeras y buzos (`allows_multiple_prints`). Gorra: una estampa como máximo (propuesta). Cubrecalzado: ninguna.
+- Imagen: `image/png` con canal alfa, es decir, fondo transparente. Resolución mínima por lado (propuesta): `cm ÷ 2,54 × 150` px según el tamaño elegido. Ejemplos: 10 cm → 591 px; 40×50 → 2362 × 2953 px.
+- Tamaño máximo de archivo: 10 MB (propuesta).
+- Endpoint `POST /diseños/imagenes`: guarda el archivo en R2 (driver S3) y crea un registro en `design_images` con `expires_at = ahora + 24 h`. Al crear el pedido, `expires_at` pasa a nulo. Un job programado borra las imágenes vencidas sin pedido.
+- Ubicación: texto libre de 3 a 120 caracteres (propuesta), sin HTML.
+
+**Comportamiento esperado:**
+- Respuesta exitosa: `{ id, url, width_px, height_px }`.
+- Regla incumplida: 422 con el error del campo, en el formato estándar de Laravel.
+- PNG sin alfa, JPG o imagen por debajo de la resolución mínima: 422.
+- Imagen válida pero el cliente no completa la compra: se borra a las 24 h.
+
+**Cumplimiento:**
+- [ ] Cada regla de zona, cantidad y tamaño tiene un test de caso válido y otro inválido.
+- [ ] Un PNG sin alfa y un PNG chico se rechazan.
+- [ ] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`.
+- [ ] El job de limpieza borra solo imágenes vencidas y sin pedido.
+
+### B4. Precios y totales: ⬜
+**Objetivo:** que el servidor sea la fuente de verdad del precio.
+
+**Especificación técnica:**
+- Servicio `PricingService` (propuesta) con `quote(array $items): array`. Devuelve `subtotal`, `shipping_cost` y `total`.
+- Precio unitario = `product_types.base_price` + suma de `print_sizes.surcharge` de cada estampa.
+- Subtotal = suma de `precio unitario × cantidad` de cada ítem.
+- Envío gratis si el subtotal ≥ `settings.shipping_free_from` (50.000). Si no, el costo viene de B5.
+- El request de checkout recibe variante, cantidad y `design_image_id` por ítem. Nunca recibe precios.
+- Cantidad permitida: entero de 1 a 20 (propuesta).
+
+**Comportamiento esperado:**
+- Un precio o total enviado en el request se ignora. El valor se recalcula siempre en el servidor.
+- Si el admin cambia un precio, aplica a pedidos nuevos. Los pedidos ya creados mantienen su copia.
+
+**Cumplimiento:**
+- [ ] Test: una prenda con dos estampas suma ambos recargos.
+- [ ] Test: subtotal ≥ 50.000 da envío 0. Subtotal < 50.000 llama al servicio de envío.
+- [ ] Test: el request de checkout no acepta campos de precio.
+
+### B5. Envíos con Correo Argentino: ⬜
+**Objetivo:** cotizar envíos a domicilio y a sucursal desde el código postal 1416.
+
+**Especificación técnica:**
+- Servicio `ShippingService` con `quote(string $postalCode, array $items): array`. Devuelve opciones `{ method, price, min_days, max_days }` para `domicilio` y `sucursal`.
+- Peso total = suma de `weight_grams × cantidad`. Para el paquete se usa el mayor volumen de los ítems (propuesta).
+- La integración real va detrás de una interfaz `ShippingProvider`. Mientras no haya credenciales, una implementación de prueba devuelve tarifas fijas. Cambiar de una a otra es solo cambiar el binding en el service provider.
+- Cotizaciones en caché 10 minutos con `Cache::remember`, con clave `shipping:{cp}:{hash de items}`.
+- Endpoint `POST /envios/cotizar` con `postal_code`: alfanumérico de hasta 8 caracteres.
+- Entrega estimada: 4 a 7 días hábiles.
+- La opción `sucursal` incluye la lista de sucursales `{ id, name, address }` para que el cliente elija una.
+
+**Comportamiento esperado:**
+- Código postal inválido: 422.
+- Proveedor sin respuesta en 5 segundos: 503 con mensaje "No pudimos calcular el envío. Intentá de nuevo en unos minutos."
+- Con subtotal ≥ 50.000, `shipping_cost = 0`. La cotización igual se muestra para informar la opción.
+- Sin cotización válida no se crea el pedido.
+
+**Cumplimiento:**
+- [ ] La cotización devuelve domicilio y sucursal con 4 a 7 días hábiles.
+- [ ] Tests de código postal inválido, timeout y envío gratis.
+- [ ] Con credenciales reales, una cotización desde 1416 responde.
+
+**Bloqueado por:** credenciales de Correo Argentino, y peso y medidas por prenda.
+
+### B6. Pagos con Mercado Pago: ⬜
+**Objetivo:** cobrar el pedido completo por adelantado con Checkout Pro.
+
+**Especificación técnica:**
+- `POST /checkout`:
+  1. Valida el carrito con B3, B4 y B5, y los datos del cliente con `CheckoutRequest` (mismas reglas que el formulario de F5).
+  2. Dentro de una transacción crea `orders` en `pending_payment`, con `order_items` y `order_item_prints`. Marca `design_images.expires_at = null`.
+  3. Crea la preferencia de Checkout Pro con `external_reference = public_token`, `unit_price` del servidor y `notification_url = /webhooks/mercadopago`.
+  4. Responde con la URL de la preferencia.
+- Si falla la creación de la preferencia, el pedido pasa a `cancelled` y responde 502.
+- `POST /webhooks/mercadopago`: consulta el pago en la API de Mercado Pago a partir de `data.id`. No confía en el body del webhook.
+- Verifica la firma `x-signature` con el secret del webhook. Obligatoria en producción (propuesta).
+- El procesamiento del pago corre en una transacción con `lockForUpdate()` sobre el pedido.
+
+**Comportamiento esperado:**
+- Pago `approved`: `pending_payment` → `paid`. Se descuenta stock y se guarda `mp_payment_id`.
+- Si el stock ya no alcanza al aprobarse: el pedido pasa a `paid` con `needs_review = true` y se avisa a la dueña por email (propuesta).
+- Webhook repetido con el mismo pago: no hace nada y responde 200.
+- Pago `rejected`: el pedido sigue en `pending_payment`. El cliente puede reintentar y se crea una nueva preferencia para el mismo pedido.
+- Pago `in_process` o `pending`: sin cambios hasta el siguiente webhook.
+- Firma inválida: 401 y no se procesa nada.
+- Datos del cliente incompletos o inválidos: 422 y no se crea el pedido ni la preferencia.
+
+**Cumplimiento:**
+- [ ] Test con pago aprobado simulado: el pedido pasa a `paid` y el stock baja una vez.
+- [ ] Test: el mismo webhook dos veces descuenta stock una sola vez.
+- [ ] Test: pago rechazado no cambia estado ni stock.
+- [ ] Test: firma inválida responde 401.
+
+**Bloqueado por:** credenciales de Mercado Pago. Desarrollar con credenciales de prueba.
+
+### B7. Pedidos, estados y notificaciones: ⬜
+**Objetivo:** gestionar el ciclo del pedido y avisar al cliente.
+
+**Especificación técnica:**
+- Estados y transiciones válidas:
+  - `pending_payment` → `paid` (pago aprobado) o `cancelled` (sin pago en 24 h, o error al crear la preferencia).
+  - `paid` → `in_production` → `shipped` → `delivered`.
+- Las transiciones viven en un único lugar: un enum `OrderStatus` con `canTransitionTo()`. Ningún controlador cambia el estado directamente.
+- Cada cambio de estado encola el `Mailable` `OrderStatusChanged` (`QUEUE_CONNECTION=database`).
+- Aviso de reposición: un job `NotifyStockBackInStock` envía el email a cada registro de `stock_alerts` de la variante y luego borra esos registros.
+- Las devoluciones no tienen estado propio en el MVP. Se registran como nota interna del pedido (propuesta).
+
+**Comportamiento esperado:**
+- Transición inválida (por ejemplo `shipped` → `paid`): excepción de dominio. En el admin responde 422.
+- Si el email falla, el cambio de estado se mantiene y el job reintenta 3 veces.
+- Si el cliente anota el mismo email dos veces para una variante, queda un solo registro.
+
+**Cumplimiento:**
+- [ ] Test de cada transición válida y de una inválida por estado.
+- [ ] Cambiar el precio de un producto no modifica `order_items` existentes.
+- [ ] Cada cambio de estado encola un email (`Mail::fake()` y `Queue::fake()`).
+- [ ] Al volver a stock, el aviso se envía una vez y los registros se borran.
+
+### B8. Administración (acceso y operaciones): ⬜
+**Objetivo:** permitir a la dueña gestionar productos, stock y pedidos.
+
+**Especificación técnica:**
+- Campo `users.is_admin`. El primer admin se crea con un comando `php artisan admin:create` (propuesta). No hay registro público.
+- Middleware `admin`: responde 403 a usuarios autenticados que no son admin. Sin sesión, redirige al login.
+- Rutas bajo `/admin`:
+  - Productos, con variantes anidadas (`resource`).
+  - Pedidos: listado, detalle y `PATCH /admin/pedidos/{order}/estado`.
+  - Ajustes (`settings`).
+- Las validaciones van en Form Requests. Los cálculos reutilizan los servicios de B4, B5, B6 y B7. No se duplica lógica.
+- Login por sesión con driver `database`. El método de login está pendiente de definir (sección 6).
+
+**Comportamiento esperado:**
+- Edición de stock: `PATCH` con el valor final. Si pasa de 0 a más de 0, dispara los avisos de B2.
+- Cambio de estado: solo transiciones válidas de B7. El admin no puede saltear estados.
+- Un producto con pedidos asociados no se borra. Se desactiva (propuesta).
+
+**Cumplimiento:**
+- [ ] Un visitante sin sesión es redirigido al login. Un cliente autenticado recibe 403 en `/admin`.
+- [ ] Subir stock de 0 a más de 0 dispara los avisos.
+- [ ] Un cambio de estado inválido se rechaza desde la API del admin.
+
+---
+
+## 5. Frontend (Inertia + React + TypeScript)
+
+### F1. Base visual y layout: 🔄
+**Objetivo:** tener el layout y los tokens de diseño de la marca.
+
+**Especificación técnica:**
+- Tokens en `resources/css/app.css` con `@theme`:
+  - `--color-accent: #FF2D9B`
+  - `--color-ink: #16181C`
+  - `--color-paper: #EDEDED`
+  - `--color-success: #22C55E`, `--color-warning: #F5B82E`, `--color-danger: #FF4D4F` (provisorios hasta validar).
+- Layouts en `resources/js/layouts/`: `AppLayout.tsx` (header, contenido y footer) y `AdminLayout.tsx`.
+- Páginas en `resources/js/pages/`, con la convención de Inertia (`Catalog/Index.tsx`).
+- Tipos de props compartidos en `resources/js/types/`.
+- Mobile first: se diseña para 375 px y se escala con los breakpoints por defecto de Tailwind.
+
+**Comportamiento esperado:**
+- Tema claro: fondo `paper`, texto `ink`.
+- Footer con fondo `ink` y texto `paper`.
+- `accent` para botones y elementos destacados. Texto largo siempre en `ink`, por contraste.
+
+**Cumplimiento:**
+- [ ] Ningún componente usa hex directo. Todos usan tokens.
+- [ ] El layout se revisa en 375 px y en 1280 px.
+- [ ] Los colores de estado tienen su uso definido, aunque sea provisorio.
+
+### F2. Catálogo: ⬜
+**Objetivo:** mostrar productos con variantes de talle y color.
+
+**Especificación técnica:**
+- `Catalog/Index.tsx`: listado por tipo. El servidor manda `from_price` ya calculado.
+- `Catalog/Show.tsx`: selector de talle y color (`VariantSelector`) con estado local.
+- El stock llega en las props de cada variante. Cambiar de variante no hace peticiones.
+- Aviso de reposición: formulario con React Hook Form y Zod (`email`, `product_variant_id`) que envía a `POST /avisos-stock`.
+
+**Comportamiento esperado:**
+- Variante sin stock: botón de compra deshabilitado, leyenda "Sin stock" y formulario de aviso visible.
+- Aviso enviado: mensaje de confirmación. Si el email ya estaba anotado, el mensaje es el mismo y no duplica.
+- Sin productos activos: mensaje "Próximamente".
+
+**Cumplimiento:**
+- [ ] Cambiar talle o color actualiza el stock sin recargar la página.
+- [ ] Una variante agotada no permite pasar al configurador.
+- [ ] El email se valida en el cliente con Zod y en el servidor con Form Request.
+
+### F3. Configurador con vista previa: ⬜
+**Objetivo:** que el cliente diseñe su prenda y vea el resultado antes de comprar. Es la funcionalidad central del MVP.
+
+**Especificación técnica:**
+- Store Zustand en `resources/js/stores/design.ts`:
+  - `productId`, `variantId`.
+  - `prints: Print[]`, donde `Print = { id, printSize, side, placement, designImageId, imageUrl, widthPx, heightPx }`.
+- Schema Zod en `resources/js/schemas/design.ts` con las mismas reglas de B3. Las reglas por zona son constantes compartidas que alimentan las opciones del formulario.
+- Subida de imagen: al seleccionarla se envía a `POST /diseños/imagenes` (B3). El store guarda `designImageId` y `url`, no el archivo.
+- `DesignPreview.tsx` superpone la imagen sobre la foto de la prenda. Escala: `px_por_cm = ancho_prenda_px ÷ ancho_prenda_cm`. El `ancho_prenda_cm` viene del producto. Hasta tener las medidas, se usa un valor provisorio por tipo.
+- El precio mostrado usa la misma fórmula que B4, solo como referencia.
+
+**Comportamiento esperado:**
+- Las opciones no permitidas (por ejemplo 40×50 en el frente) aparecen deshabilitadas con el motivo visible.
+- Imagen por debajo de la resolución mínima o sin fondo transparente: error antes de subirla. Las dimensiones se leen en el navegador. La transparencia la valida el servidor.
+- Cambiar tamaño o ubicación actualiza la vista previa al instante.
+- Si la subida falla, la estampa no se agrega y el cliente puede reintentar.
+
+**Cumplimiento:**
+- [ ] Tests de Zod con los mismos casos válidos e inválidos que B3.
+- [ ] Vista previa a escala: una estampa de 10 cm ocupa 10 cm de la prenda en la proporción definida.
+- [ ] Un prototipo con datos de prueba puede avanzar antes de que B3 esté terminado.
+
+### F4. Carrito: ⬜
+**Objetivo:** reunir los diseños que el cliente quiere comprar.
+
+**Especificación técnica:**
+- Store Zustand en `resources/js/stores/cart.ts` con middleware `persist` (localStorage, clave `fdc-carrito`).
+- Cada ítem guarda `variantId`, `quantity` y `prints` con sus `designImageId`. La imagen ya está en R2, por eso no se guarda el archivo ni la URL temporal.
+- Los totales del cliente son solo informativos. El checkout los recalcula en el servidor (B4).
+
+**Comportamiento esperado:**
+- Cantidad entre 1 y 20.
+- Al cargar, si una variante ya no existe o quedó sin stock, el ítem se marca. Esto no bloquea el resto del carrito. El checkout lo impide.
+- Carrito vacío: estado vacío con enlace al catálogo.
+- Si el localStorage está corrupto, el carrito arranca vacío sin mostrar error.
+
+**Cumplimiento:**
+- [ ] Agregar, quitar y cambiar cantidad funciona.
+- [ ] El carrito se mantiene al recargar la página.
+- [ ] Subtotal, envío ("gratis desde $50.000") y total siguen las reglas de B4.
+
+### F5. Checkout: ⬜
+**Objetivo:** completar la compra y pagar con Mercado Pago.
+
+**Especificación técnica:**
+- Formulario de compra sin cuenta con React Hook Form y `zodResolver`. Campos obligatorios:
+  - **Contacto:** nombre, apellido, email, confirmación de email (debe coincidir) y teléfono.
+  - **Envío:** método (`domicilio` o `sucursal`) y código postal.
+  - **Si es domicilio:** provincia, localidad, calle y número. Piso/depto y aclaraciones son opcionales.
+  - **Si es sucursal:** la sucursal elegida de la lista que devuelve B5.
+  - **Políticas:** aceptación de envíos y devoluciones (propuesta).
+- Al cambiar el código postal (debounce de 500 ms) se llama a `POST /envios/cotizar` (B5).
+- Al enviar, `POST /checkout` devuelve la URL de Checkout Pro y el front redirige con `Inertia.location()`.
+- `/checkout/aprobado`, `/checkout/pendiente` y `/checkout/error` leen el estado real del pedido usando `public_token`. No confían en los parámetros de la URL de retorno de Mercado Pago.
+
+**Comportamiento esperado:**
+- Errores de validación (422) se muestran en cada campo.
+- El botón de pagar se habilita solo con todos los campos obligatorios válidos y una cotización de envío.
+- Página de aprobado: vacía el carrito. Si el pedido está en `needs_review`, igual muestra la confirmación (la dueña contacta al cliente).
+- Error al crear el pedido o la preferencia (502): mensaje de reintento. El carrito no se toca.
+- Al volver atrás desde Mercado Pago, el pedido sigue en `pending_payment`. `/checkout/pendiente` lo muestra.
+
+**Cumplimiento:**
+- [ ] No se puede pagar sin completar los campos obligatorios, sin cotización de envío o con los emails distintos.
+- [ ] El total mostrado coincide con el total del pedido creado.
+- [ ] Las tres páginas de retorno muestran el estado leído de la base.
+- [ ] Con pago aprobado, el carrito queda vacío.
+
+### F6. Panel de administración (interfaz): ⬜
+**Objetivo:** pantallas para gestionar productos, stock y pedidos.
+
+**Especificación técnica:**
+- Páginas en `resources/js/pages/Admin/` con `AdminLayout`.
+- Tablas con paginación del servidor (10 a 50 filas por página).
+- Formularios de producto y variante con React Hook Form y Zod.
+- El selector de estado de pedido muestra solo las transiciones que devuelve el servidor (B7), nunca la lista completa.
+
+**Comportamiento esperado:**
+- Edición de stock en línea, con confirmación al guardar.
+- Errores 422 se muestran en el campo correspondiente.
+- Borrar un producto pide confirmación. Si tiene pedidos, la interfaz ofrece desactivarlo.
+
+**Cumplimiento:**
+- [ ] El CRUD de productos y variantes funciona desde la interfaz.
+- [ ] Un usuario sin `is_admin` no ve ni accede a `/admin`.
+- [ ] El selector de estado muestra solo transiciones válidas.
+
+### F7. Páginas informativas: ⬜
+**Objetivo:** dar al cliente la información necesaria antes de comprar.
+
+**Especificación técnica:**
+- Páginas estáticas `Info/Envios.tsx`, `Info/Devoluciones.tsx` e `Info/Mayoristas.tsx`. El contenido está en el componente, sin backend.
+- El footer enlaza a las tres.
+
+**Comportamiento esperado:**
+- **Envíos:** entrega estimada de 4 a 7 días hábiles, a domicilio o a sucursal. Envío gratis desde $50.000.
+- **Devoluciones:** solo por error de estampado o desperfecto de la prenda.
+- **Mayoristas:** contacto directo con la dueña. No hay formulario.
+
+**Cumplimiento:**
+- [ ] Las tres páginas están enlazadas desde el footer en todas las vistas de cliente.
+- [ ] El texto coincide con las reglas de CLAUDE.md.
+
+---
+
+## 6. Pendientes y decisiones abiertas
+
+Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y configurables.
+
+| Pendiente | Afecta | Mientras tanto |
+|---|---|---|
+| Precio base de gorras | B2 | Valor provisorio en el seeder |
+| Credenciales de Correo Argentino | B5 | Proveedor de prueba |
+| Peso y medidas por prenda | B5, F3 | Valores provisorios por tipo |
+| Credenciales de Mercado Pago | B6 | Credenciales de prueba |
+| Colores de estado | F1 | Valores provisorios de CLAUDE.md |
+| Colores de variantes de prenda | B2, F2 | Lista editable |
+| Qué tamaños son "grandes" en mangas | B3 | Solo 10 cm en mangas |
+| Hosting y presupuesto | Despliegue | Desarrollo local |
+| Documento (DNI) del destinatario | B5, F5 | Confirmar si lo exige Correo Argentino |
+| Método de login del admin | B8, F6 | Login por sesión, usuario creado por comando |
+| Stock agotado antes de aprobar el pago | B6 | `needs_review` y aviso por email (propuesta) |
+| Límite de estampas por prenda | B3 | Sin límite numérico, solo remeras y buzos |
+| Resolución mínima de la imagen | B3 | 150 dpi (propuesta) |
+
+---
+
+## 7. Orden sugerido
+
+1. **F1:** terminar tokens y layout. Corre en paralelo con B2.
+2. **B2 y F2:** catálogo. F3 puede prototiparse en paralelo con datos de prueba.
+3. **B3 y F3:** configurador y vista previa.
+4. **B4 y F4:** precios y carrito.
+5. **B5, B6 y F5:** envíos, pagos y checkout.
+6. **B7, B8 y F6:** pedidos y panel de administración.
+7. **F7:** páginas informativas y revisión final del MVP.
+
+---
+
+## 8. Decisiones técnicas tomadas
+
+- **Caché, sesiones y colas en la base de datos.** Redis se descartó por ahora: suma un servicio y un paquete sin métricas que lo justifiquen. Se reevalúa si aparecen cuellos de botella medidos o si hace falta rate limiting.
+- **Compra sin cuenta.** Se permite comprar sin registrarse. El formulario de datos de contacto y envío es obligatorio: sin datos completos no se crea el pedido, así el pedido siempre tiene la información necesaria para despachar.
+- **Almacenamiento de imágenes:** Cloudflare R2 mediante el driver S3 de Laravel.
+- **Pagos:** Mercado Pago Checkout Pro, con pago total anticipado. La confirmación llega por webhook, nunca desde el front.
+
+---
+
+## 9. Mejoras posteriores (fuera del MVP)
+
+### Backend
+- Notificaciones por WhatsApp (segunda etapa).
+- Reportes de ventas y stock (segunda etapa).
+- Registro de cambios de precio y stock (auditoría).
+- Pruebas de integración con Mercado Pago y Correo Argentino en sus entornos de prueba.
+- Redis para rate limiting, solo si hay métricas que lo justifiquen (sección 8).
+
+### Frontend y diseño
+- Design system formal, con componentes y tokens documentados. Se define más adelante.
+- Vista previa más fiel: sombras y textura de la prenda.
+- Seguimiento del pedido para el cliente, usando `public_token`.
+- Accesibilidad (contraste y navegación por teclado) y SEO básico.
+- Estados de carga (skeletons) y animaciones sutiles en el configurador.
+- Guardar diseños del cliente para retomarlos más tarde.
