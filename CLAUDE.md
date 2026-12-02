@@ -1,0 +1,83 @@
+# Fueradecontextooo-Ecommerce
+
+E-commerce de prendas personalizadas con estampas de la marca "Fuera de contexto" (fueradecontexto.com.ar). Lo opera la mamá de Gael. Responder siempre en español latinoamericano, de forma breve y precisa.
+
+## Reglas de trabajo
+
+* No hacer commit ni push: los hace Gael. Avisar desde dónde hacerlos al terminar.
+* Evitar la sobreingeniería. Proponer lo mínimo que resuelva el problema.
+* Planificar antes de codear y entender un error antes de resolverlo.
+* Nunca pegar ni versionar claves. Las credenciales van solo en `.env` (fuera del repo).
+
+## Stack (decidido)
+
+* Backend: Laravel. Arquitectura: Inertia.js con React en un solo proyecto.
+* Frontend: React + TypeScript.
+* Validaciones: Zod. Estado del configurador y carrito: Zustand. Formularios (checkout y ABM): React Hook Form con zodResolver.
+* Base de datos: Neon (PostgreSQL).
+* Storage de imágenes subidas por clientes: Cloudflare R2 (driver S3 de Laravel), mientras se mantenga la capa gratuita.
+* Pagos: Mercado Pago, Checkout Pro (redirección). Pago total anticipado.
+* Envíos: API de Correo Argentino. Código postal de origen: 1416.
+* Hosting y presupuesto: sin definir (el dominio hoy está en Vercel).
+
+## Alcance del MVP
+
+1. Catálogo con variantes de prenda, talle y color, y stock.
+2. Configurador con estampa, tamaño, ubicación y vista previa de la prenda (funcionalidad central).
+3. Carrito y checkout con Mercado Pago.
+4. Cotización de envío con Correo Argentino.
+5. Panel de administración básico (ABM de productos, stock y pedidos).
+
+Segunda etapa: notificaciones por WhatsApp y reportes.
+
+## Productos
+
+* Personalizables: remeras, buzos (cuello redondo y con capucha) y gorras.
+* Cubrecalzados: no se personalizan, precio único.
+* Talles: S, M, L, XL, XXL, XXXL. Colores: muchos, se definen más adelante.
+
+## Precios (pueden cambiar: no deben quedar fijos en el código)
+
+* Base: remeras desde $20.000, buzos cuello redondo desde $32.000, buzos con capucha desde $35.000, cubrecalzado $20.000. Gorras: sin definir.
+* Recargo por estampa sobre el precio base: 10 cm +$3.000, 20×30 +$6.000, 30×40 +$9.000, 40×50 +$12.000.
+* Envío gratis desde $50.000. Sin compra mínima.
+
+## Reglas del configurador
+
+* Tamaños de estampa: 10 cm, 20×30, 30×40 y 40×50.
+* 40×50 no se permite en el frente, solo en el dorso.
+* En las mangas no se permiten estampas grandes.
+* La ubicación exacta (mangas, pecho izquierdo o derecho, etc.) es un campo de texto libre del cliente, no una variante.
+* Varias estampas por prenda: solo en remeras y buzos.
+* Imagen del cliente: PNG sin fondo, con la mejor resolución posible. Validar formato y resolución mínima.
+* La vista previa superpone la estampa sobre la prenda en la ubicación elegida, escalada a su tamaño real.
+
+## Stock
+
+* Se controla por prenda + talle + color (ejemplo: 20 remeras rojas talle S, 20 talle M).
+* La estampa no descuenta stock.
+* Producto agotado: se muestra como sin stock y se avisará cuando vuelva.
+
+## Pedidos y postventa
+
+* Estados: pago recibido, en producción, enviado, entregado.
+* Notificaciones al cliente por email (MVP) y WhatsApp (segunda etapa).
+* Entrega estimada: 4 a 7 días hábiles, a domicilio o a sucursal.
+* Sin factura electrónica por ahora.
+* Devoluciones solo por error de estampado o desperfecto de la prenda.
+* Compras mayoristas: el cliente contacta directamente a la dueña del negocio.
+
+## Diseño
+
+* Solo tema claro. El oscuro se usa en el footer y en algunos textos.
+* Paleta base: accent `#FF2D9B`, `#16181C` y `#EDEDED` (fondos y textos).
+* Colores de estado a validar: success `#22C55E`, warning `#F5B82E`, danger `#FF4D4F`.
+* El design system se define más adelante.
+
+## Pendientes
+
+* Precio base de gorras.
+* Servicio y credenciales de Correo Argentino; peso y medidas por prenda.
+* Credenciales de Mercado Pago (la cuenta ya existe).
+* Hosting y presupuesto.
+* Colores de estado y colores de las variantes de prenda.
