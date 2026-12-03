@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Requests\StoreVariantRequest;
 use App\Models\PrintSize;
 use App\Models\Product;
 use App\Models\ProductType;
@@ -9,6 +10,7 @@ use App\Models\ProductVariant;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
 class CatalogTest extends TestCase
@@ -76,10 +78,43 @@ class CatalogTest extends TestCase
 
         $producto->variants()->update(['stock' => 0]);
 
-        $sinStock = Product::whereDoesntHave('variants', fn ($q) => $q->where('stock', '>', 0))
-            ->pluck('id')
-            ->all();
+        $sinStock = Product::withoutStock()->pluck('id')->all();
 
         $this->assertSame([$producto->id], $sinStock);
+    }
+
+    public function test_is_in_stock_depende_del_stock(): void
+    {
+        $variante = ProductVariant::firstOrFail();
+
+        $variante->update(['stock' => 0]);
+        $this->assertFalse($variante->isInStock());
+
+        $variante->update(['stock' => 1]);
+        $this->assertTrue($variante->isInStock());
+    }
+
+    public function test_validacion_de_stock_acepta_cero_y_rechaza_negativos_y_decimales(): void
+    {
+        $reglas = (new StoreVariantRequest)->rules();
+
+        $this->assertFalse(Validator::make(['stock' => 0], $reglas)->fails());
+        $this->assertTrue(Validator::make(['stock' => -1], $reglas)->fails());
+        $this->assertTrue(Validator::make(['stock' => 1.5], $reglas)->fails());
+        $this->assertTrue(Validator::make([], $reglas)->fails());
+    }
+
+    public function test_la_base_rechaza_precio_base_negativo(): void
+    {
+        $this->expectException(QueryException::class);
+
+        ProductType::where('code', 'remera')->update(['base_price' => -1]);
+    }
+
+    public function test_la_base_rechaza_recargo_negativo(): void
+    {
+        $this->expectException(QueryException::class);
+
+        PrintSize::where('code', '10cm')->update(['surcharge' => -1]);
     }
 }

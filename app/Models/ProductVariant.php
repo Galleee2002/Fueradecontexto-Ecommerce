@@ -21,4 +21,9 @@ class ProductVariant extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    public function isInStock(): bool
+    {
+        return $this->stock > 0;
+    }
 }

@@ -33,10 +33,10 @@ Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la se
 
 - **Base del proyecto:** Laravel 13 con Inertia (servidor y adaptador de React), React + TypeScript y Tailwind 4 conectados con Vite. Página de prueba `Home`.
 - **Dependencias del stack instaladas:** Zod, Zustand, React Hook Form con `@hookform/resolvers`, SDK de Mercado Pago y driver S3 para Cloudflare R2.
-- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada y migraciones base aplicadas (`users`, `cache`, `jobs`). Son 9 tablas en total.
+- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants` y `print_sizes`.
 - **Host de Neon:** `DB_HOST` apunta al host directo, no al pooler. El pooler falla con migraciones (SQLSTATE 25P02).
 - **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
-- **Tests:** `php artisan test` pasa. Usa SQLite en memoria, definido en `phpunit.xml`.
+- **Tests:** `php artisan test` pasa (12/12) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
 
 ---
 
@@ -85,7 +85,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 - [x] Credenciales solo en `.env`. `.env.example` sin secretos.
 - [x] `php artisan test` pasa.
 
-### B2. Catálogo, variantes y stock: ⬜
+### B2. Catálogo, variantes y stock: ✅
 **Objetivo:** modelar prendas, talles, colores y stock.
 
 **Especificación técnica:**
@@ -101,10 +101,11 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 - Una estampa nunca modifica `stock`.
 
 **Cumplimiento:**
-- [ ] Los cinco tipos y los cuatro tamaños se cargan con el seeder.
-- [ ] No hay precios ni recargos como constantes en el código.
-- [ ] Un test verifica que agregar estampas no cambia el stock.
-- [ ] El stock negativo se rechaza en la base y en la validación.
+- [x] Los cinco tipos y los cuatro tamaños se cargan con el seeder.
+- [x] No hay precios ni recargos como constantes en el código.
+- [x] El stock negativo se rechaza en la base y en la validación.
+
+Pendiente movido a B3: test de que agregar estampas no cambia el stock.
 
 ### B3. Configurador: estampas e imágenes: ⬜
 **Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
@@ -131,6 +132,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 - [ ] Un PNG sin alfa y un PNG chico se rechazan.
 - [ ] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`.
 - [ ] El job de limpieza borra solo imágenes vencidas y sin pedido.
+- [ ] Un test verifica que agregar estampas no cambia el stock (pendiente de B2).
 
 ### B4. Precios y totales: ⬜
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
