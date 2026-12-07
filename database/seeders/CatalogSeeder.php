@@ -54,16 +54,16 @@ class CatalogSeeder extends Seeder
             }
         }
 
-        // Tamaños: [code, recargo, frente, dorso, manga]
+        // Tamaños: [code, recargo, frente, dorso, manga, ancho cm, alto cm]
         // Mangas solo 10cm: provisorio hasta definir qué es "grande".
         $tamanios = [
-            ['10cm', 3000, true, true, true],
-            ['20x30', 6000, true, true, false],
-            ['30x40', 9000, true, true, false],
-            ['40x50', 12000, false, true, false],
+            ['10cm', 3000, true, true, true, 10, 10],
+            ['20x30', 6000, true, true, false, 20, 30],
+            ['30x40', 9000, true, true, false, 30, 40],
+            ['40x50', 12000, false, true, false, 40, 50],
         ];
 
-        foreach ($tamanios as [$code, $surcharge, $front, $back, $sleeve]) {
+        foreach ($tamanios as [$code, $surcharge, $front, $back, $sleeve, $widthCm, $heightCm]) {
             PrintSize::updateOrCreate(
                 ['code' => $code],
                 [
@@ -71,6 +71,8 @@ class CatalogSeeder extends Seeder
                     'allowed_front' => $front,
                     'allowed_back' => $back,
                     'allowed_sleeve' => $sleeve,
+                    'width_cm' => $widthCm,
+                    'height_cm' => $heightCm,
                 ],
             );
         }

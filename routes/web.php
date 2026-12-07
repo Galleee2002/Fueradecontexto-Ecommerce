@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Controllers\DesignImageController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Home');
 });
+
+Route::post('/diseños/imagenes', [DesignImageController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('design-images.store');

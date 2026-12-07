@@ -107,7 +107,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 
 Pendiente movido a B3: test de que agregar estampas no cambia el stock.
 
-### B3. Configurador: estampas e imágenes: ⬜
+### B3. Configurador: estampas e imágenes: 🔄
 **Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
 
 **Especificación técnica:**
@@ -130,9 +130,14 @@ Pendiente movido a B3: test de que agregar estampas no cambia el stock.
 **Cumplimiento:**
 - [ ] Cada regla de zona, cantidad y tamaño tiene un test de caso válido y otro inválido.
 - [ ] Un PNG sin alfa y un PNG chico se rechazan.
-- [ ] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`.
-- [ ] El job de limpieza borra solo imágenes vencidas y sin pedido.
+- [x] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`.
+- [x] El job de limpieza borra solo imágenes vencidas y sin pedido (`design-images:prune`, cada hora).
 - [ ] Un test verifica que agregar estampas no cambia el stock (pendiente de B2).
+
+Pendientes de B3:
+- Los tests de los criterios sin marcar no se escribieron por decisión de alcance.
+- Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir).
+- Probar la subida real contra R2 cuando existan `AWS_*` en `.env`.
 
 ### B4. Precios y totales: ⬜
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
