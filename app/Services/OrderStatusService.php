@@ -21,7 +21,7 @@ class OrderStatusService
                 throw new InvalidOrderStatusTransition($locked->status, $to);
             }
 
-            $locked->update(['status' => $to]);
+            $locked->forceFill(['status' => $to])->save();
 
             $orderId = $locked->id;
             $statusValue = $to->value;

@@ -206,7 +206,7 @@ class PricingTest extends TestCase
     {
         $variant = $this->variante('remera');
 
-        $request = CheckoutRequest::create('/checkout', 'POST', [
+        $request = CheckoutRequest::create('/checkout', 'POST', array_merge($this->checkoutCliente(), [
             'items' => [
                 [
                     'variant_id' => $variant->id,
@@ -216,7 +216,7 @@ class PricingTest extends TestCase
                 ],
             ],
             'subtotal' => 1,
-        ]);
+        ]));
         $request->setContainer($this->app)->setRedirector($this->app->make('redirect'));
 
         try {
@@ -232,7 +232,7 @@ class PricingTest extends TestCase
     {
         $variant = $this->variante('cubrecalzado');
 
-        $request = CheckoutRequest::create('/checkout', 'POST', [
+        $request = CheckoutRequest::create('/checkout', 'POST', array_merge($this->checkoutCliente(), [
             'items' => [
                 [
                     'variant_id' => $variant->id,
@@ -240,11 +240,34 @@ class PricingTest extends TestCase
                     'prints' => [],
                 ],
             ],
-        ]);
+        ]));
         $request->setContainer($this->app)->setRedirector($this->app->make('redirect'));
         $request->validateResolved();
 
         $this->assertTrue(true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkoutCliente(): array
+    {
+        return [
+            'first_name' => 'Ana',
+            'last_name' => 'Pérez',
+            'email' => 'ana@example.com',
+            'email_confirmation' => 'ana@example.com',
+            'phone' => '1111111111',
+            'accepted_policies' => true,
+            'shipping' => [
+                'postal_code' => '1416',
+                'method' => 'domicilio',
+                'province' => 'CABA',
+                'city' => 'CABA',
+                'street' => 'Falsa',
+                'street_number' => '123',
+            ],
+        ];
     }
 
     private function envioGratisDesde(int $valor): void

@@ -40,9 +40,9 @@ class PrintValidator
             'prints.*.design_image_id' => [
                 'required',
                 'uuid',
-                // La imagen debe existir y no estar vencida (expires_at nulo = ya pertenece a un pedido).
+                // Solo imágenes aún no reclamadas por un pedido (expires_at nulo = ya asociada).
                 Rule::exists('design_images', 'id')->where(
-                    fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now())
+                    fn ($query) => $query->whereNotNull('expires_at')->where('expires_at', '>', now())
                 ),
             ],
             'prints.*.placement' => ['nullable', 'string', 'max:120', 'not_regex:/[<>]/'],

@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Contracts\MercadoPagoGateway;
 use App\Contracts\ShippingPricer;
+use App\Services\MercadoPago\SdkMercadoPagoGateway;
+use App\Services\Shipping\FakeShippingPricer;
 use App\Services\Shipping\UnavailableShippingPricer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -16,8 +19,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // B5 reemplaza este binding con el proveedor real de Correo Argentino.
-        $this->app->bind(ShippingPricer::class, UnavailableShippingPricer::class);
+        // B5 reemplaza FakeShippingPricer / UnavailableShippingPricer con Correo Argentino.
+        $this->app->bind(ShippingPricer::class, function () {
+            return match (config('services.shipping.driver')) {
+                'fake' => new FakeShippingPricer,
+                default => new UnavailableShippingPricer,
+            };
+        });
+
+        $this->app->bind(MercadoPagoGateway::class, SdkMercadoPagoGateway::class);
     }
 
     /**

@@ -38,9 +38,9 @@ LOG_LEVEL=info
 
 ## Checklist para B6 (checkout, pedido y webhook de Mercado Pago)
 
-- Verificar la firma `x-signature` del webhook, consultar el pago por API y comparar el monto con `orders.total`.
-- Idempotencia con `mp_payment_id` (ya es `unique`).
-- `external_reference` = `public_token`.
-- Descontar stock de forma atómica con `lockForUpdate`.
-- Rechazar imágenes ya reclamadas (`PrintValidator` acepta `expires_at IS NULL`).
-- Pasar `Order::$fillable` a `$guarded` en `status`, `total`, `subtotal`, `shipping_cost`, `mp_payment_id`, `needs_review`, `public_token`.
+- [x] Verificar la firma `x-signature` del webhook, consultar el pago por API y comparar el monto con `orders.total`.
+- [x] Idempotencia con `mp_payment_id` (ya es `unique`).
+- [x] `external_reference` = `public_token`.
+- [x] Descontar stock de forma atómica con `lockForUpdate`.
+- [x] Rechazar imágenes ya reclamadas (`PrintValidator` exige `expires_at > now()`).
+- [x] `Order` saca de `$fillable` `status`, `total`, `subtotal`, `shipping_cost`, `mp_payment_id`, `needs_review`, `public_token` (se setean con `forceFill`).

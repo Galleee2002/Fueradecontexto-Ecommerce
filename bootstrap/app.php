@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // El chequeo de admin corre antes del binding: un no admin recibe 403, no 404 según existan los IDs.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureAdmin::class);
 
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/mercadopago',
+        ]);
+
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

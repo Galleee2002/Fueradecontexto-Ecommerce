@@ -122,7 +122,8 @@ class OrderStatusTest extends TestCase
 
     private function makeOrder(OrderStatus $status): Order
     {
-        return Order::query()->create([
+        $order = new Order;
+        $order->forceFill([
             'public_token' => (string) Str::uuid(),
             'status' => $status,
             'subtotal' => 20000,
@@ -138,6 +139,10 @@ class OrderStatusTest extends TestCase
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',
+            'needs_review' => false,
         ]);
+        $order->save();
+
+        return $order;
     }
 }

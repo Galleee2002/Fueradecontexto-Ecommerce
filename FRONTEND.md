@@ -84,12 +84,18 @@ type SharedProps = {
 
 ### 2.10 Carrito y precios (F4, F5; B4 ✅ servicio, sin endpoint)
 B4 no expone HTTP. `PricingService` cotiza en el servidor; el front del carrito (F4) sigue con totales solo informativos.
-Checkout (B6) recibe por ítem `{ variant_id, quantity (1–20), prints: [{ zone, print_size_code, design_image_id, placement }] }` más datos del cliente y método de envío. Respuesta: `{ checkout_url, public_token }`.
-Si el body trae `price`, `unit_price`, `subtotal`, `shipping_cost` o `total` (o los mismos bajo `items.*`): 422.
+Si el body de checkout trae `price`, `unit_price`, `subtotal`, `shipping_cost` o `total` (o los mismos bajo `items.*`): 422.
 
-### 2.11 Checkout y retorno (F5, PENDIENTE: B6)
-- `POST /checkout` → 201 `{ checkout_url, public_token }`. 422 por campo. 502 si falla Mercado Pago (el carrito no se toca).
-- `GET /checkout/aprobado|pendiente|error?token=...`: el backend lee el estado real del pedido por `public_token`. Nunca confiar en los parámetros de la URL de MP.
+### 2.11 Checkout y retorno (F5 UI ⬜; backend B6 ✅)
+- `POST /checkout` (CSRF + throttle 10/min). Body:
+  - `items[]`: `{ variant_id, quantity (1–20), prints: [{ zone, print_size_code, design_image_id, placement }] }` (`placement` null si vacío).
+  - Contacto: `first_name`, `last_name`, `email`, `email_confirmation`, `phone`.
+  - `shipping`: `{ postal_code, method: domicilio|sucursal, … }`. Domicilio exige `province`, `city`, `street`, `street_number` (`apartment`/`notes` opcionales). Sucursal exige `branch_id`, `branch_name`.
+  - `accepted_policies: true`.
+- 201 `{ checkout_url, public_token }`. Redirigir con `Inertia.location(checkout_url)`.
+- 422 por campo. 502 si falla la preferencia de MP (el carrito no se toca; el pedido queda `cancelled`). 503 si MP no está configurado (sin pedido).
+- `POST /checkout/{public_token}/reintentar`: misma 201/502/503 para un pedido `pending_payment` (pago rechazado o vuelta atrás).
+- `GET /checkout/aprobado|pendiente|error?token=...` → stubs `Checkout/Approved|Pending|Error`. Props: `{ order: { publicToken, status, needsReview, total, email } }`. El backend lee el estado real; nunca confiar en params de MP. Token inexistente: 404.
 - Estados visibles: `pending_payment`, `paid` (con `needs_review` posible), `cancelled`.
 
 ### 2.12 Admin (F6 ⬜ UI; backend login/productos/stock/ajustes/pedidos ✅)
@@ -120,7 +126,7 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 | Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en el checkout (B6) | ✅ tests. Sin endpoint público |
 | Carrito (F4) | Ninguno; `PricingService` sin HTTP | ✅ B4 servicio listo; F4 sigue informativo hasta checkout (B6) |
 | Cotización de envío (F5) | `POST /envios/cotizar` | ⬜ depende de B5 |
-| Checkout (F5) | `POST /checkout`, retornos | ⬜ depende de B6 |
+| Checkout (F5) | `POST /checkout`, reintento, retornos | ✅ backend B6; falta UI F5 |
 | Admin login / productos / stock / ajustes (F6) | `/admin/login`, `/admin/productos`, stock, `/admin/ajustes` | ✅ stubs; UI F6 pendiente |
 | Admin pedidos (F6) | `/admin/pedidos*` | ✅ backend + stubs; UI F6 pendiente |
 | Info (F7) | Ninguno | Listo |
@@ -130,7 +136,7 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 - **F3 necesita decidir:** ¿hay endpoint para validar las estampas antes del checkout? B3 no lo agrega. `PrintValidator` ya cubre las reglas y se usa en el checkout (B6). Si F3 lo necesita, la opción mínima es `POST /diseños/validar`. Hasta decidir, F3 puede usar la subida real (2.5) y props shared (2.6).
 - **Medidas de la prenda** (`widthCm` en `products`): nullable. Fallback: `config/configurador.php` → `provisional_garment_width_cm`.
 - **F2 aviso de stock:** backend listo; falta el formulario en la UI.
-- **B5 y B6** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba. B6 crea el pedido y llama a `OrderStatusService`.
+- **B5** espera Correo Argentino (o seguir con `SHIPPING_DRIVER=fake` en local). **B6** backend listo; falta `MERCADOPAGO_*` reales para probar Checkout Pro de punta a punta.
 - **B8** listo en login, productos, stock, ajustes y pedidos (máquina B7). UI en F6.
 
 ## 5. Orden de trabajo para frontend

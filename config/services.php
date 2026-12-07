@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'mercadopago' => [
+        'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
+        'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
+    ],
+
+    'orders' => [
+        'alert_email' => env('ORDER_ALERT_EMAIL'),
+    ],
+
+    'shipping' => [
+        'driver' => env('SHIPPING_DRIVER', 'unavailable'),
+        'fake_price' => (int) env('SHIPPING_FAKE_PRICE', 8000),
+    ],
+
 ];

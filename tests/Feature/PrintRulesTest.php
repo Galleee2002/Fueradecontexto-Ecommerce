@@ -192,6 +192,19 @@ class PrintRulesTest extends TestCase
         );
     }
 
+    public function test_rechaza_imagen_ya_reclamada_por_un_pedido(): void
+    {
+        $imagen = $this->imagenPara('10cm');
+        $imagen->update(['expires_at' => null]);
+
+        $validator = $this->validar('remera', [
+            $this->estampa($imagen, 'front_center', '10cm'),
+        ]);
+
+        $this->assertTrue($validator->fails());
+        $this->assertTrue($validator->errors()->has('prints.0.design_image_id'));
+    }
+
     public function test_validar_estampas_no_cambia_el_stock(): void
     {
         $antes = ProductVariant::query()->orderBy('id')->pluck('stock', 'id')->all();

@@ -38,9 +38,10 @@ Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la se
 - **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
 - **Inertia compartido:** `HandleInertiaRequests` expone `auth`, `printZones`, `printSizes` y `shippingFreeFrom` (vía `SharedCatalogData`). Types en `resources/js/types/`.
 - **Catálogo HTTP:** `GET /catalogo` y `GET /catalogo/{product}` (`CatalogController`) con stubs Inertia `Catalog/Index` y `Catalog/Show`. Falta la UI real de F2. `POST /avisos-stock` listo (B7).
-- **Pedidos (B7):** `OrderStatus` + `OrderStatusService`, mail `OrderStatusChanged`, comando `orders:cancel-unpaid` (horario). Admin: listado, detalle, `PATCH .../estado` y `PATCH .../nota` con stubs Inertia. Checkout/creación del pedido sigue en B6.
+- **Pedidos (B7):** `OrderStatus` + `OrderStatusService`, mail `OrderStatusChanged`, comando `orders:cancel-unpaid` (horario). Admin: listado, detalle, `PATCH .../estado` y `PATCH .../nota` con stubs Inertia.
+- **Checkout / Mercado Pago (B6):** `POST /checkout`, `POST /checkout/{public_token}/reintentar`, webhook `POST /webhooks/mercadopago`, retornos Inertia. Código listo con gateway real + fake en tests. Falta cargar `MERCADOPAGO_*` reales. Hasta B5, `SHIPPING_DRIVER=fake` cotiza tarifa fija.
 - **Admin (B8 parcial):** login por email y contraseña, middleware `admin`, CRUD de productos/variantes, stock (`VariantBackInStock` → mail B7), ajustes y pedidos (máquina de estados B7). Comando `php artisan admin:create`.
-- **Tests:** `php artisan test` pasa (93/93) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
+- **Tests:** `php artisan test` pasa (137/137) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
 
 ---
 
@@ -185,36 +186,38 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 
 **Bloqueado por:** credenciales de Correo Argentino, y peso y medidas por prenda.
 
-### B6. Pagos con Mercado Pago: ⬜
+### B6. Pagos con Mercado Pago: 🔄
 **Objetivo:** cobrar el pedido completo por adelantado con Checkout Pro.
 
 **Especificación técnica:**
-- `POST /checkout`:
-  1. Valida el carrito con B3, B4 y B5, y los datos del cliente con `CheckoutRequest` (mismas reglas que el formulario de F5).
-  2. Dentro de una transacción crea `orders` en `pending_payment`, con `order_items` y `order_item_prints`. Marca `design_images.expires_at = null`.
-  3. Crea la preferencia de Checkout Pro con `external_reference = public_token`, `unit_price` del servidor y `notification_url = /webhooks/mercadopago`.
-  4. Responde con la URL de la preferencia.
-- Si falla la creación de la preferencia, el pedido pasa a `cancelled` y responde 502.
-- `POST /webhooks/mercadopago`: consulta el pago en la API de Mercado Pago a partir de `data.id`. No confía en el body del webhook.
-- Verifica la firma `x-signature` con el secret del webhook. Obligatoria en producción (propuesta).
-- El procesamiento del pago corre en una transacción con `lockForUpdate()` sobre el pedido.
+- `POST /checkout` (throttle 10/min):
+  1. Valida el carrito con B3/B4 y los datos del cliente con `CheckoutRequest` (mismas reglas que F5). Envío: usa `ShippingPricer` (hasta B5, `SHIPPING_DRIVER=fake` → `FakeShippingPricer`).
+  2. Sin `MERCADOPAGO_ACCESS_TOKEN`: 503 y no crea pedido.
+  3. Dentro de una transacción crea `orders` en `pending_payment`, con `order_items` y `order_item_prints`. Marca `design_images.expires_at = null` (rechaza imágenes ya reclamadas).
+  4. Crea la preferencia de Checkout Pro vía `MercadoPagoGateway` (`external_reference = public_token`, `unit_price` del servidor, `notification_url = /webhooks/mercadopago`, `back_urls` a los retornos).
+  5. Responde 201 `{ checkout_url, public_token }`.
+- Si falla la preferencia: el pedido pasa a `cancelled` (`OrderStatusService`) y responde 502.
+- `POST /checkout/{public_token}/reintentar`: solo `pending_payment`; nueva preferencia del mismo pedido (sin duplicar filas).
+- `POST /webhooks/mercadopago` (sin CSRF): firma `x-signature` obligatoria (`MERCADOPAGO_WEBHOOK_SECRET`; vacío → 503). Consulta el pago por API con `data.id`. Procesa con `lockForUpdate()`.
+- Retornos: `GET /checkout/aprobado|pendiente|error?token=` (stubs Inertia). Leen el estado real por `public_token`.
 
 **Comportamiento esperado:**
 - Pago `approved`: `pending_payment` → `paid`. Se descuenta stock y se guarda `mp_payment_id`.
-- Si el stock ya no alcanza al aprobarse: el pedido pasa a `paid` con `needs_review = true` y se avisa a la dueña por email (propuesta).
+- Si el stock ya no alcanza al aprobarse: el pedido pasa a `paid` con `needs_review = true` y se avisa a la dueña por email (`ORDER_ALERT_EMAIL`, mailable `OrderNeedsReview`).
+- Monto distinto de `orders.total`: sigue `pending_payment`, `needs_review = true`.
 - Webhook repetido con el mismo pago: no hace nada y responde 200.
-- Pago `rejected`: el pedido sigue en `pending_payment`. El cliente puede reintentar y se crea una nueva preferencia para el mismo pedido.
+- Pago `rejected`: el pedido sigue en `pending_payment`. Reintento con `POST .../reintentar`.
 - Pago `in_process` o `pending`: sin cambios hasta el siguiente webhook.
 - Firma inválida: 401 y no se procesa nada.
 - Datos del cliente incompletos o inválidos: 422 y no se crea el pedido ni la preferencia.
 
 **Cumplimiento:**
-- [ ] Test con pago aprobado simulado: el pedido pasa a `paid` y el stock baja una vez.
-- [ ] Test: el mismo webhook dos veces descuenta stock una sola vez.
-- [ ] Test: pago rechazado no cambia estado ni stock.
-- [ ] Test: firma inválida responde 401.
+- [x] Test con pago aprobado simulado: el pedido pasa a `paid` y el stock baja una vez.
+- [x] Test: el mismo webhook dos veces descuenta stock una sola vez.
+- [x] Test: pago rechazado no cambia estado ni stock.
+- [x] Test: firma inválida responde 401.
 
-**Bloqueado por:** credenciales de Mercado Pago. Desarrollar con credenciales de prueba.
+**Pendiente operativo:** cargar `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` (prueba o producción) y probar una preferencia real.
 
 ### B7. Pedidos, estados y notificaciones: ✅
 **Objetivo:** gestionar el ciclo del pedido y avisar al cliente.
@@ -426,13 +429,13 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 | Precio base de gorras | B2 | Valor provisorio en el seeder |
 | Credenciales de Correo Argentino | B5 | Proveedor de prueba |
 | Peso y medidas por prenda | B5, F3 | `provisional_garment_width_cm` por tipo en `config/configurador.php` |
-| Credenciales de Mercado Pago | B6 | Credenciales de prueba |
+| Credenciales de Mercado Pago | B6 | Código listo; falta cargar token/secret reales |
 | Colores de estado | F1 | Valores provisorios de CLAUDE.md |
 | Colores de variantes de prenda | B2, F2 | Lista editable |
 | Qué tamaños son "grandes" en mangas | B3 | Solo 10 cm en mangas |
 | Hosting y presupuesto | Despliegue | Desarrollo local |
 | Documento (DNI) del destinatario | B5, F5 | Confirmar si lo exige Correo Argentino |
-| Stock agotado antes de aprobar el pago | B6 | `needs_review` y aviso por email (propuesta) |
+| Stock agotado antes de aprobar el pago | B6 | ✅ `needs_review` + `OrderNeedsReview` a `ORDER_ALERT_EMAIL` |
 | Límite de estampas por prenda | B3 | Sin límite numérico, solo remeras y buzos |
 | Resolución mínima de la imagen | B3 | 150 dpi (propuesta) |
 
@@ -444,7 +447,7 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 2. **F2 UI:** sobre stubs de catálogo y props `shared` (incluye formulario de aviso de stock; backend B7 listo).
 3. **F3:** configurador y vista previa (subida B3 y props shared ya disponibles).
 4. **F4:** carrito (B4 servicio listo).
-5. **B5, B6 y F5:** envíos, pagos y checkout (B6 crea el pedido y llama a `OrderStatusService`).
+5. **B5 y F5:** envíos reales + UI de checkout (B6 backend listo; F5 consume `POST /checkout` y retornos).
 6. **F6:** UI del panel (backend B8 + pedidos B7 listos; stubs Inertia).
 7. **F7:** páginas informativas y revisión final del MVP.
 

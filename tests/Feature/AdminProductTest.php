@@ -219,7 +219,8 @@ class AdminProductTest extends TestCase
 
     private function attachOrderItem(ProductVariant $variant): void
     {
-        $order = Order::query()->create([
+        $order = new Order;
+        $order->forceFill([
             'public_token' => (string) Str::uuid(),
             'status' => OrderStatus::Paid,
             'subtotal' => 20000,
@@ -235,7 +236,9 @@ class AdminProductTest extends TestCase
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',
+            'needs_review' => false,
         ]);
+        $order->save();
 
         OrderItem::query()->create([
             'order_id' => $order->id,

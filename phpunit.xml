@@ -32,5 +32,10 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="MERCADOPAGO_ACCESS_TOKEN" value="test-token"/>
+        <env name="MERCADOPAGO_WEBHOOK_SECRET" value="test-secret"/>
+        <env name="ORDER_ALERT_EMAIL" value="duena@example.com"/>
+        <env name="SHIPPING_DRIVER" value="fake"/>
+        <env name="SHIPPING_FAKE_PRICE" value="8000"/>
     </php>
 </phpunit>

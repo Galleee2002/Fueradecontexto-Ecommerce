@@ -8,12 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    /**
+     * Campos de sistema (token, montos, estado, MP) se setean con forceFill.
+     *
+     * @var list<string>
+     */
     protected $fillable = [
-        'public_token',
-        'status',
-        'subtotal',
-        'shipping_cost',
-        'total',
         'first_name',
         'last_name',
         'email',
@@ -28,8 +28,6 @@ class Order extends Model
         'notes',
         'branch_id',
         'branch_name',
-        'mp_payment_id',
-        'needs_review',
         'internal_note',
     ];
 

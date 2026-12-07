@@ -139,7 +139,8 @@ class AdminOrderTest extends TestCase
             ->firstOrFail();
         $variant = $product->variants()->firstOrFail();
 
-        $order = Order::query()->create([
+        $order = new Order;
+        $order->forceFill([
             'public_token' => (string) Str::uuid(),
             'status' => $status,
             'subtotal' => 20000,
@@ -155,7 +156,9 @@ class AdminOrderTest extends TestCase
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',
+            'needs_review' => false,
         ]);
+        $order->save();
 
         OrderItem::query()->create([
             'order_id' => $order->id,

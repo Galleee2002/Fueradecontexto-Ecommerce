@@ -6,7 +6,9 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\VariantController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DesignImageController;
+use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\StockAlertController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -25,6 +27,19 @@ Route::post('/diseños/imagenes', [DesignImageController::class, 'store'])
 Route::post('/avisos-stock', [StockAlertController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('stock-alerts.store');
+
+Route::post('/checkout', [CheckoutController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('checkout.store');
+Route::post('/checkout/{public_token}/reintentar', [CheckoutController::class, 'retry'])
+    ->middleware('throttle:10,1')
+    ->name('checkout.retry');
+Route::get('/checkout/aprobado', [CheckoutController::class, 'approved'])->name('checkout.approved');
+Route::get('/checkout/pendiente', [CheckoutController::class, 'pending'])->name('checkout.pending');
+Route::get('/checkout/error', [CheckoutController::class, 'error'])->name('checkout.error');
+
+Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
+    ->name('webhooks.mercadopago');
 
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('login', [LoginController::class, 'create'])->name('login');
