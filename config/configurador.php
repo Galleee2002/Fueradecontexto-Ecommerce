@@ -14,4 +14,14 @@ return [
 
     // Horas que vive una imagen subida sin pedido asociado.
     'image_ttl_hours' => 24,
+
+    // Ancho de prenda (cm) para la escala de vista previa hasta tener medidas reales.
+    'provisional_garment_width_cm' => [
+        'remera' => 50,
+        'buzo_redondo' => 55,
+        'buzo_capucha' => 55,
+        'gorra' => 25,
+        'cubrecalzado' => 30,
+    ],
 ];
+

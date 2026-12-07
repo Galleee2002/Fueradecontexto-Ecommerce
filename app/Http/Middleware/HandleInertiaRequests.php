@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\SharedCatalogData;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,6 +31,8 @@ class HandleInertiaRequests extends Middleware
     /**
      * Define the props that are shared by default.
      *
+     * Closures: solo se evalúan al armar una respuesta Inertia (no en JSON puro).
+     *
      * @see https://inertiajs.com/shared-data
      *
      * @return array<string, mixed>
@@ -37,7 +41,30 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            //
+            'auth' => fn () => [
+                'user' => $this->sharedUser($request),
+            ],
+            'printZones' => fn () => SharedCatalogData::printZones(),
+            'printSizes' => fn () => SharedCatalogData::printSizes(),
+            'shippingFreeFrom' => fn () => SharedCatalogData::shippingFreeFrom(),
+        ];
+    }
+
+    /**
+     * @return array{id: int, is_admin: bool}|null
+     */
+    private function sharedUser(Request $request): ?array
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        if ($user === null) {
+            return null;
+        }
+
+        return [
+            'id' => $user->id,
+            'is_admin' => $user->is_admin,
         ];
     }
 }

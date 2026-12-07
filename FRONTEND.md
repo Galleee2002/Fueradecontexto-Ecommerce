@@ -15,15 +15,15 @@ Fuente de alcance: [ROADMAP.md](ROADMAP.md) y [CLAUDE.md](CLAUDE.md). Si difiere
 
 | Hito | Estado | Archivos clave |
 |---|---|---|
-| F1 Base visual | 🔄 | `app.css` solo tiene `@import "tailwindcss"`. Faltan tokens `@theme`, `layouts/AppLayout.tsx`, `layouts/AdminLayout.tsx`, `types/`. |
-| F2 Catálogo | ⬜ | Sin páginas ni rutas. |
+| F1 Base visual | 🔄 | `app.css` solo tiene `@import "tailwindcss"`. Faltan tokens `@theme`, `layouts/AppLayout.tsx`, `layouts/AdminLayout.tsx`. Types base en `resources/js/types/`. |
+| F2 Catálogo | 🔄 | Backend listo. Stubs `Catalog/Index.tsx` y `Catalog/Show.tsx`. Falta UI real (selectors, sin stock, aviso). |
 | F3 Configurador | ⬜ | Sin store, schema ni preview. |
 | F4 Carrito | ⬜ | Sin store. |
 | F5 Checkout | ⬜ | Sin formulario. |
 | F6 Admin | ⬜ | Sin páginas. |
 | F7 Info | ⬜ | Sin páginas. |
 
-Existente: `resources/js/app.tsx`, `resources/js/pages/Home.tsx`.
+Existente: `resources/js/app.tsx`, `resources/js/pages/Home.tsx`, stubs de catálogo y types.
 
 ## 2. Contratos
 
@@ -57,8 +57,8 @@ La resolución mínima es sin importar la orientación. El front la muestra como
 - 419: falta CSRF. 429: throttle.
 - Expira en 24 h si no se usa en un pedido.
 
-### 2.6 Props de Inertia compartidas (PENDIENTE)
-Todas las páginas de cliente necesitan un bloque `shared` con:
+### 2.6 Props de Inertia compartidas (✅)
+Todas las páginas de cliente reciben un bloque `shared` con:
 ```ts
 type SharedProps = {
   auth: { user: { id: number; is_admin: boolean } | null };
@@ -69,9 +69,9 @@ type SharedProps = {
 ```
 `minPx` se calcula en el servidor con `PrintSize::minPixels(config('configurador.min_dpi'))`.
 
-### 2.7 Catálogo (F2, PENDIENTE: rutas y controlador)
-- `GET /catalogo` → `Catalog/Index`: `{ types: [{ code, name, fromPrice, products: [...] }] }`. `fromPrice` lo calcula el servidor. Sin productos activos: "Próximamente".
-- `GET /catalogo/{product}` → `Catalog/Show`: `{ product: { id, name, description, typeCode, customizable, allowsMultiplePrints, widthCm }, variants: [{ id, size, color, stock }] }`.
+### 2.7 Catálogo (F2, backend ✅; UI 🔄)
+- `GET /catalogo` → `Catalog/Index`: `{ types: [{ code, name, fromPrice, products: [{ id, name, description }] }] }`. `fromPrice` = `product_types.base_price`. Sin productos activos: "Próximamente".
+- `GET /catalogo/{product}` → `Catalog/Show`: `{ product: { id, name, description, typeCode, customizable, allowsMultiplePrints, widthCm }, variants: [{ id, size, color, stock }] }`. Solo `active`. `widthCm` = columna o provisorio por tipo en `config/configurador.php`.
 - Las variantes llegan completas. Cambiar talle o color no hace peticiones.
 
 ### 2.8 Aviso de reposición (F2, PENDIENTE: tabla `stock_alerts` y B7)
@@ -104,9 +104,9 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 | Pantalla / feature | Endpoint o prop | Backend |
 |---|---|---|
 | Layout y tokens (F1) | Ninguno | Listo |
-| Subida de estampa (F3) | `POST /diseños/imagenes` | ✅ código y tests con disco falso. Falta la prueba manual contra R2 |
-| Props compartidas (F3, F5) | `shared` (2.6) | ⬜ pendiente |
-| Catálogo (F2) | `GET /catalogo`, `GET /catalogo/{product}` | ⬜ pendiente |
+| Subida de estampa (F3) | `POST /diseños/imagenes` | ✅ código, tests con disco falso y prueba manual contra R2 |
+| Props compartidas (F3, F5) | `shared` (2.6) | ✅ |
+| Catálogo (F2) | `GET /catalogo`, `GET /catalogo/{product}` | ✅ stubs Inertia; falta UI F2 |
 | Aviso de stock (F2) | `POST /avisos-stock` | ⬜ depende de B7 |
 | Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en el checkout (B6) | ✅ tests. Sin endpoint público |
 | Carrito (F4) | Ninguno; `PricingService` sin HTTP | ✅ B4 servicio listo; F4 sigue informativo hasta checkout (B6) |
@@ -117,16 +117,16 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 
 ## 4. Bloqueos y decisiones abiertas
 
-- **F3 necesita decidir:** ¿hay endpoint para validar las estampas antes del checkout? B3 no lo agrega. `PrintValidator` ya cubre las reglas y se usa en el checkout (B6). Si F3 lo necesita, la opción mínima es `POST /diseños/validar`. Hasta decidir, F3 puede usar la subida real (2.5) y mock para el resto.
-- **Medidas de la prenda** (`widthCm` en `products`): nullable. Mientras tanto, valor provisorio por tipo en el servidor, no en el front.
+- **F3 necesita decidir:** ¿hay endpoint para validar las estampas antes del checkout? B3 no lo agrega. `PrintValidator` ya cubre las reglas y se usa en el checkout (B6). Si F3 lo necesita, la opción mínima es `POST /diseños/validar`. Hasta decidir, F3 puede usar la subida real (2.5) y props shared (2.6).
+- **Medidas de la prenda** (`widthCm` en `products`): nullable. Fallback: `config/configurador.php` → `provisional_garment_width_cm`.
 - **F2 aviso de stock** espera B7.
-- **B5, B6 y B8** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba.
+- **B5, B6 y B8** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba. `users.is_admin` ya existe (default false).
 
 ## 5. Orden de trabajo para frontend
 
-1. F1: tokens, `AppLayout`, tipos en `resources/js/types/`. Sin dependencias.
-2. Backend F2 (rutas y controlador de catálogo) y props `shared`. Luego F2 completo sin el formulario de aviso.
-3. F3 prototipo con mock tipado según 2.2–2.6. Conectar la subida real con 2.5.
+1. F1: tokens, `AppLayout`. Types base ya existen en `resources/js/types/`.
+2. F2 UI sobre stubs de catálogo y props `shared` (sin el formulario de aviso).
+3. F3 prototipo con props reales 2.2–2.6. Conectar la subida real con 2.5.
 4. F4 carrito (sin backend de precios; solo cantidades y totales informativos).
 5. F5, F6 y F7 cuando su backend esté ✅ en la sección 3.
 

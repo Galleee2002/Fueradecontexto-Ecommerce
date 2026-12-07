@@ -135,8 +135,7 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 - [x] Un test verifica que agregar estampas no cambia el stock.
 
 Pendientes de B3:
-- Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir).
-- Probar de punta a punta `POST /diseños/imagenes` contra R2 (conexión del disco `s3` ya verificada; falta validar el flujo completo con PNG reales, `curl -I` de la URL y `design-images:prune`). Los tests cubren el flujo con disco falso.
+- Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir). La prueba manual contra R2 (`POST /diseños/imagenes`, `curl -I` y `design-images:prune`) ya pasó en local.
 
 ### B4. Precios y totales: ✅
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
