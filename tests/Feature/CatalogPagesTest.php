@@ -28,14 +28,18 @@ class CatalogPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Catalog/Index')
-                ->has('types', 5)
+                ->has('types', 6)
                 ->where('types.0.code', 'remera')
                 ->where('types.0.fromPrice', 20000)
                 ->has('types.0.products', 1)
-                ->where('types.0.products.0.name', 'Remera'));
+                ->where('types.0.products.0.name', 'Remera')
+                ->where('types.3.code', 'gorra_trucker')
+                ->where('types.3.fromPrice', 8000)
+                ->where('types.4.code', 'gorra_gabardina')
+                ->where('types.4.fromPrice', 17000));
     }
 
-    public function test_show_devuelve_producto_variantes_y_width_cm_provisorio(): void
+    public function test_show_devuelve_producto_variantes_y_width_cm(): void
     {
         $product = Product::query()
             ->whereHas('productType', fn ($q) => $q->where('code', 'remera'))
@@ -49,7 +53,7 @@ class CatalogPagesTest extends TestCase
                 ->where('product.typeCode', 'remera')
                 ->where('product.customizable', true)
                 ->where('product.allowsMultiplePrints', true)
-                ->where('product.widthCm', 50)
+                ->where('product.widthCm', 15)
                 ->has('variants', 12)
                 ->where('variants.0.stock', 5));
     }
@@ -99,12 +103,13 @@ class CatalogPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Catalog/Index')
-                ->has('types', 5)
+                ->has('types', 6)
                 ->where('types.0.products', [])
                 ->where('types.1.products', [])
                 ->where('types.2.products', [])
                 ->where('types.3.products', [])
-                ->where('types.4.products', []));
+                ->where('types.4.products', [])
+                ->where('types.5.products', []));
     }
 
     public function test_from_price_sigue_el_base_price_del_tipo(): void
