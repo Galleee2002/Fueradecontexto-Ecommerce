@@ -33,7 +33,7 @@ Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la se
 
 - **Base del proyecto:** Laravel 13 con Inertia (servidor y adaptador de React), React + TypeScript y Tailwind 4 conectados con Vite. Página de prueba `Home`.
 - **Dependencias del stack instaladas:** Zod, Zustand, React Hook Form con `@hookform/resolvers`, SDK de Mercado Pago y driver S3 para Cloudflare R2.
-- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants` y `print_sizes`.
+- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants`, `print_sizes` (con `width_cm` y `height_cm`) y `design_images`.
 - **Host de Neon:** `DB_HOST` apunta al host directo, no al pooler. El pooler falla con migraciones (SQLSTATE 25P02).
 - **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
 - **Tests:** `php artisan test` pasa (12/12) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
@@ -137,7 +137,7 @@ Pendiente movido a B3: test de que agregar estampas no cambia el stock.
 Pendientes de B3:
 - Los tests de los criterios sin marcar no se escribieron por decisión de alcance.
 - Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir).
-- Probar la subida real contra R2 cuando existan `AWS_*` en `.env`.
+- Probar de punta a punta `POST /diseños/imagenes` contra R2 (conexión del disco `s3` ya verificada; falta validar el flujo completo con PNG reales, `curl -I` de la URL y `design-images:prune`).
 
 ### B4. Precios y totales: ⬜
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
