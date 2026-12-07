@@ -46,10 +46,10 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 
 * Tamaños de estampa: 10 cm, 20×30, 30×40 y 40×50.
 * 40×50 no se permite en el frente, solo en el dorso.
-* En las mangas no se permiten estampas grandes.
+* En las mangas solo se permite el tamaño de 10 cm, hasta definir qué tamaños se consideran grandes.
 * La ubicación es una zona de lista cerrada (frente centro, pecho izquierdo o derecho, espalda centro, mangas izquierda o derecha), obligatoria. No es variante: no afecta stock. Además, el cliente puede describir la ubicación en un texto libre opcional, con el texto de ayuda "Describí con precisión dónde te gustaría la estampa/s, no es obligatorio pero nos ayuda para una mejor experiencia de compra".
 * Varias estampas por prenda: solo en remeras y buzos.
-* Imagen del cliente: PNG sin fondo, con la mejor resolución posible. Validar formato y resolución mínima.
+* Imagen del cliente: PNG con fondo transparente, hasta 10 MB. La resolución mínima la calcula el servidor a 150 dpi según el tamaño de estampa. El archivo se guarda en R2 y vence a las 24 h si no entra en un pedido.
 * La vista previa superpone la estampa sobre la prenda en la ubicación elegida, escalada a su tamaño real.
 
 ## Stock

@@ -105,7 +105,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 - [x] No hay precios ni recargos como constantes en el código.
 - [x] El stock negativo se rechaza en la base y en la validación.
 
-Pendiente movido a B3: test de que agregar estampas no cambia el stock.
+El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 
 ### B3. Configurador: estampas e imágenes: 🔄
 **Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
@@ -124,20 +124,19 @@ Pendiente movido a B3: test de que agregar estampas no cambia el stock.
 **Comportamiento esperado:**
 - Respuesta exitosa: `{ id, url, width_px, height_px }`.
 - Regla incumplida: 422 con el error del campo, en el formato estándar de Laravel.
-- PNG sin alfa, JPG o imagen por debajo de la resolución mínima: 422.
+- PNG sin alfa o JPG: 422 en `POST /diseños/imagenes`. Una imagen por debajo de la resolución mínima se guarda, y se rechaza al asociarla al tamaño (`PrintValidator`).
 - Imagen válida pero el cliente no completa la compra: se borra a las 24 h.
 
 **Cumplimiento:**
-- [ ] Cada regla de zona, cantidad y tamaño tiene un test de caso válido y otro inválido.
-- [ ] Un PNG sin alfa y un PNG chico se rechazan.
-- [x] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`.
+- [x] Cada regla de zona, cantidad y tamaño tiene un test de caso válido y otro inválido.
+- [x] Un PNG sin alfa y un PNG chico se rechazan.
+- [x] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`. El `id` de la fila es el del archivo.
 - [x] El job de limpieza borra solo imágenes vencidas y sin pedido (`design-images:prune`, cada hora).
-- [ ] Un test verifica que agregar estampas no cambia el stock (pendiente de B2).
+- [x] Un test verifica que agregar estampas no cambia el stock.
 
 Pendientes de B3:
-- Los tests de los criterios sin marcar no se escribieron por decisión de alcance.
 - Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir).
-- Probar de punta a punta `POST /diseños/imagenes` contra R2 (conexión del disco `s3` ya verificada; falta validar el flujo completo con PNG reales, `curl -I` de la URL y `design-images:prune`).
+- Probar de punta a punta `POST /diseños/imagenes` contra R2 (conexión del disco `s3` ya verificada; falta validar el flujo completo con PNG reales, `curl -I` de la URL y `design-images:prune`). Los tests cubren el flujo con disco falso.
 
 ### B4. Precios y totales: ⬜
 **Objetivo:** que el servidor sea la fuente de verdad del precio.

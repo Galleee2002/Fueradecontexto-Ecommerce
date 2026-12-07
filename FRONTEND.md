@@ -44,7 +44,7 @@ Tema claro: fondo `paper`, texto `ink`. Footer: fondo `ink`, texto `paper`.
 
 La resolución mínima es sin importar la orientación. El front la muestra como ayuda; el servidor es la autoridad.
 
-### 2.4 Reglas de estampas (servidor, B3 ✅ como código, sin endpoint público)
+### 2.4 Reglas de estampas (servidor, B3 ✅, sin endpoint público)
 - Remera y buzos: varias estampas. Gorra: máximo 1. Cubrecalzado: ninguna (`customizable = false`).
 - Una zona no se repite dentro del mismo ítem.
 - `placement` opcional, 0 a 120 caracteres, sin `<` ni `>`. Vacío se envía como `null`.
@@ -103,11 +103,11 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 | Pantalla / feature | Endpoint o prop | Backend |
 |---|---|---|
 | Layout y tokens (F1) | Ninguno | Listo |
-| Subida de estampa (F3) | `POST /diseños/imagenes` | ✅ código, ⬜ prueba end-to-end |
+| Subida de estampa (F3) | `POST /diseños/imagenes` | ✅ código y tests con disco falso. Falta la prueba manual contra R2 |
 | Props compartidas (F3, F5) | `shared` (2.6) | ⬜ pendiente |
 | Catálogo (F2) | `GET /catalogo`, `GET /catalogo/{product}` | ⬜ pendiente |
 | Aviso de stock (F2) | `POST /avisos-stock` | ⬜ depende de B7 |
-| Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en checkout | ⬜ decisión abierta (ver 4) |
+| Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en el checkout (B6) | ✅ tests. Sin endpoint público |
 | Carrito (F4) | Ninguno; precios en checkout | ⬜ depende de B4 |
 | Cotización de envío (F5) | `POST /envios/cotizar` | ⬜ depende de B5 |
 | Checkout (F5) | `POST /checkout`, retornos | ⬜ depende de B6 |
@@ -116,7 +116,7 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 
 ## 4. Bloqueos y decisiones abiertas
 
-- **F3 necesita decidir:** ¿hay endpoint para validar el carrito de estampas antes del checkout? Hoy no existe. Opción mínima: `POST /diseños/validar` con `prints[]` que reutiliza `PrintValidator`. Hasta decidir, F3 puede avanzar solo con datos mock.
+- **F3 necesita decidir:** ¿hay endpoint para validar las estampas antes del checkout? B3 no lo agrega. `PrintValidator` ya cubre las reglas y se usa en el checkout (B6). Si F3 lo necesita, la opción mínima es `POST /diseños/validar`. Hasta decidir, F3 puede usar la subida real (2.5) y mock para el resto.
 - **Medidas de la prenda** (`widthCm` en `products`): nullable. Mientras tanto, valor provisorio por tipo en el servidor, no en el front.
 - **F2 aviso de stock** espera B7.
 - **B5, B6 y B8** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba.

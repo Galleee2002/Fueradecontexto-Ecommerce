@@ -26,13 +26,15 @@ class DesignImageStorage
         $id = (string) Str::uuid();
         $path = "design-images/{$id}.png";
 
-        $image = DesignImage::create([
-            'id' => $id,
+        // id no es asignable en masa: si no se setea aparte, HasUuids genera otro y el archivo no coincide con la fila.
+        $image = new DesignImage([
             'path' => $path,
             'width_px' => $dims['width'],
             'height_px' => $dims['height'],
             'expires_at' => now()->addHours((int) config('configurador.image_ttl_hours')),
         ]);
+        $image->id = $id;
+        $image->save();
 
         try {
             // Sin 'visibility': el bucket es público y R2 no usa ACL.
