@@ -33,10 +33,10 @@ Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la se
 
 - **Base del proyecto:** Laravel 13 con Inertia (servidor y adaptador de React), React + TypeScript y Tailwind 4 conectados con Vite. Página de prueba `Home`.
 - **Dependencias del stack instaladas:** Zod, Zustand, React Hook Form con `@hookform/resolvers`, SDK de Mercado Pago y driver S3 para Cloudflare R2.
-- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants`, `print_sizes` (con `width_cm` y `height_cm`) y `design_images`.
+- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants`, `print_sizes` (con `width_cm` y `height_cm`), `design_images` y `settings`.
 - **Host de Neon:** `DB_HOST` apunta al host directo, no al pooler. El pooler falla con migraciones (SQLSTATE 25P02).
 - **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
-- **Tests:** `php artisan test` pasa (12/12) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
+- **Tests:** `php artisan test` pasa (36/36) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
 
 ---
 
@@ -138,25 +138,26 @@ Pendientes de B3:
 - Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir).
 - Probar de punta a punta `POST /diseños/imagenes` contra R2 (conexión del disco `s3` ya verificada; falta validar el flujo completo con PNG reales, `curl -I` de la URL y `design-images:prune`). Los tests cubren el flujo con disco falso.
 
-### B4. Precios y totales: ⬜
+### B4. Precios y totales: ✅
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
 
 **Especificación técnica:**
-- Servicio `PricingService` (propuesta) con `quote(array $items): array`. Devuelve `subtotal`, `shipping_cost` y `total`.
-- Precio unitario = `product_types.base_price` + suma de `print_sizes.surcharge` de cada estampa.
+- Servicio `PricingService` con `quote(array $items, ?array $shipping = null): array`. Devuelve `subtotal`, `shipping_cost`, `total` e `items` con `unit_price` y `line_total`.
+- Precio unitario = `product_types.base_price` + suma de `print_sizes.surcharge` de cada estampa. Reutiliza `PrintValidator`.
 - Subtotal = suma de `precio unitario × cantidad` de cada ítem.
-- Envío gratis si el subtotal ≥ `settings.shipping_free_from` (50.000). Si no, el costo viene de B5.
-- El request de checkout recibe variante, cantidad y `design_image_id` por ítem. Nunca recibe precios.
-- Cantidad permitida: entero de 1 a 20 (propuesta).
+- Envío gratis si el subtotal ≥ `settings.shipping_free_from` (seeder: 50.000). Si no, exige `shipping.postal_code` y `shipping.method`, y llama a `ShippingPricer::price`.
+- Contrato `ShippingPricer` con binding `UnavailableShippingPricer` hasta B5.
+- `CheckoutRequest` valida el carrito (variante, cantidad 1–20, prints). Campos de precio: `prohibited` (422). Sin ruta: `POST /checkout` es B6. La copia en `order_items.unit_price` también es B6.
+- Tabla `settings` (`key`, `value`) y seeder con `shipping_free_from`.
 
 **Comportamiento esperado:**
-- Un precio o total enviado en el request se ignora. El valor se recalcula siempre en el servidor.
-- Si el admin cambia un precio, aplica a pedidos nuevos. Los pedidos ya creados mantienen su copia.
+- Un precio o total en el request responde 422. El valor se recalcula siempre en el servidor.
+- Si el admin cambia un precio o el umbral, aplica a cotizaciones nuevas. Los pedidos ya creados mantienen su copia (B6).
 
 **Cumplimiento:**
-- [ ] Test: una prenda con dos estampas suma ambos recargos.
-- [ ] Test: subtotal ≥ 50.000 da envío 0. Subtotal < 50.000 llama al servicio de envío.
-- [ ] Test: el request de checkout no acepta campos de precio.
+- [x] Test: una prenda con dos estampas suma ambos recargos.
+- [x] Test: subtotal ≥ umbral da envío 0 sin llamar al pricer. Subtotal < umbral llama al pricer.
+- [x] Test: el request de checkout no acepta campos de precio.
 
 ### B5. Envíos con Correo Argentino: ⬜
 **Objetivo:** cotizar envíos a domicilio y a sucursal desde el código postal 1416.
@@ -456,6 +457,7 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 - **Pagos:** Mercado Pago Checkout Pro, con pago total anticipado. La confirmación llega por webhook, nunca desde el front.
 - **ORM:** Eloquent.
 - **Zonas de estampa:** la lista de zonas es una constante de código, única y compartida por el backend. Las reglas de tamaño por zona son datos (columnas `allowed_*` de `print_sizes`), y el front las recibe desde el servidor con Inertia. No hay copia de las reglas en el código del front.
+- **Precios:** el servidor es la fuente de verdad. `PricingService` calcula montos desde `product_types`, `print_sizes` y `settings`. El cliente no envía precios.
 
 ---
 

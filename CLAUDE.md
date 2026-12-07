@@ -41,6 +41,7 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 * Base: remeras desde $20.000, buzos cuello redondo desde $32.000, buzos con capucha desde $35.000, cubrecalzado $20.000. Gorras: sin definir.
 * Recargo por estampa sobre el precio base: 10 cm +$3.000, 20×30 +$6.000, 30×40 +$9.000, 40×50 +$12.000.
 * Envío gratis desde $50.000. Sin compra mínima.
+* Estos montos son referencia: el código los lee de `product_types.base_price`, `print_sizes.surcharge` y `settings.shipping_free_from`. El checkout no acepta precios del cliente (`PricingService` / `CheckoutRequest`).
 
 ## Reglas del configurador
 

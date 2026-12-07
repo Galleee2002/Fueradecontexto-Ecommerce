@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Services;
+
+use App\Contracts\ShippingPricer;
+use App\Models\PrintSize;
+use App\Models\ProductVariant;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Validator as ValidatorFacade;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Fuente de verdad del precio. El request nunca aporta montos.
+ */
+class PricingService
+{
+    public function __construct(
+        private PrintValidator $printValidator,
+        private ShippingPricer $shippingPricer,
+    ) {}
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array{postal_code?: string, method?: string}|null  $shipping
+     * @return array{
+     *     subtotal: int,
+     *     shipping_cost: int,
+     *     total: int,
+     *     items: list<array{variant_id: int, quantity: int, unit_price: int, line_total: int}>
+     * }
+     */
+    public function quote(array $items, ?array $shipping = null): array
+    {
+        $this->assertCartShape($items);
+
+        $variantIds = array_column($items, 'variant_id');
+        $variants = ProductVariant::query()
+            ->with('product.productType')
+            ->whereIn('id', $variantIds)
+            ->get()
+            ->keyBy('id');
+
+        $priced = [];
+        $subtotal = 0;
+
+        foreach (array_values($items) as $index => $item) {
+            $variant = $variants->get($item['variant_id']);
+
+            if ($variant === null) {
+                throw ValidationException::withMessages([
+                    "items.$index.variant_id" => 'La variante elegida no existe.',
+                ]);
+            }
+
+            $type = $variant->product->productType;
+            $prints = array_values($item['prints'] ?? []);
+
+            $printValidator = $this->printValidator->make($type, $prints);
+
+            if ($printValidator->fails()) {
+                $messages = [];
+                foreach ($printValidator->errors()->messages() as $key => $errors) {
+                    $messages["items.$index.$key"] = $errors;
+                }
+
+                throw ValidationException::withMessages($messages);
+            }
+
+            $unitPrice = $type->base_price + $this->printSurcharge($prints);
+            $quantity = (int) $item['quantity'];
+            $lineTotal = $unitPrice * $quantity;
+            $subtotal += $lineTotal;
+
+            $priced[] = [
+                'variant_id' => (int) $item['variant_id'],
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'line_total' => $lineTotal,
+            ];
+        }
+
+        $shippingCost = $this->resolveShippingCost($subtotal, $items, $shipping);
+
+        return [
+            'subtotal' => $subtotal,
+            'shipping_cost' => $shippingCost,
+            'total' => $subtotal + $shippingCost,
+            'items' => $priced,
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function assertCartShape(array $items): void
+    {
+        $validator = ValidatorFacade::make(
+            ['items' => $items],
+            [
+                'items' => ['required', 'array', 'min:1'],
+                'items.*.variant_id' => ['required', 'integer', Rule::exists('product_variants', 'id')],
+                'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
+                'items.*.prints' => ['present', 'array'],
+            ],
+            [
+                'items.required' => 'El carrito está vacío.',
+                'items.min' => 'El carrito está vacío.',
+                'items.*.variant_id.required' => 'Elegí una variante.',
+                'items.*.variant_id.exists' => 'La variante elegida no existe.',
+                'items.*.quantity.required' => 'Indicá la cantidad.',
+                'items.*.quantity.min' => 'La cantidad mínima es 1.',
+                'items.*.quantity.max' => 'La cantidad máxima es 20.',
+                'items.*.prints.present' => 'Las estampas tienen un formato inválido.',
+                'items.*.prints.array' => 'Las estampas tienen un formato inválido.',
+            ],
+        );
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $prints
+     */
+    private function printSurcharge(array $prints): int
+    {
+        if ($prints === []) {
+            return 0;
+        }
+
+        $codes = array_column($prints, 'print_size_code');
+        $sizes = PrintSize::query()->whereIn('code', $codes)->get()->keyBy('code');
+
+        $total = 0;
+        foreach ($prints as $print) {
+            $total += $sizes[$print['print_size_code']]->surcharge;
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array{postal_code?: string, method?: string}|null  $shipping
+     */
+    private function resolveShippingCost(int $subtotal, array $items, ?array $shipping): int
+    {
+        $freeFrom = Setting::integer('shipping_free_from');
+
+        if ($subtotal >= $freeFrom) {
+            return 0;
+        }
+
+        $validator = ValidatorFacade::make(
+            ['shipping' => $shipping ?? []],
+            [
+                'shipping.postal_code' => ['required', 'string', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
+                'shipping.method' => ['required', 'string', Rule::in(['domicilio', 'sucursal'])],
+            ],
+            [
+                'shipping.postal_code.required' => 'Indicá el código postal para calcular el envío.',
+                'shipping.postal_code.regex' => 'El código postal no es válido.',
+                'shipping.method.required' => 'Elegí el método de envío.',
+                'shipping.method.in' => 'El método de envío no es válido.',
+            ],
+        );
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+
+        return $this->shippingPricer->price(
+            $shipping['postal_code'],
+            $shipping['method'],
+            $items,
+        );
+    }
+}

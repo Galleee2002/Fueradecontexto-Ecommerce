@@ -80,9 +80,10 @@ type SharedProps = {
 ### 2.9 Envíos (F5, PENDIENTE: B5)
 `POST /envios/cotizar` con `{ postal_code }` (alfanumérico, máx. 8). Respuesta: opciones `domicilio` y `sucursal` con `{ method, price, min_days: 4, max_days: 7 }`. `sucursal` incluye `branches: [{ id, name, address }]`. 422 por CP inválido. 503 con "No pudimos calcular el envío. Intentá de nuevo en unos minutos." si el proveedor no responde en 5 s.
 
-### 2.10 Carrito y precios (F4, F5, PENDIENTE: B4)
-El front no envía precios. Totales del carrito solo informativos.
-Checkout recibe por ítem `{ variant_id, quantity (1–20), prints: [{ zone, print_size_code, design_image_id, placement }] }` más datos del cliente y método de envío. Respuesta: `{ checkout_url, public_token }`. El servidor ignora cualquier precio enviado.
+### 2.10 Carrito y precios (F4, F5; B4 ✅ servicio, sin endpoint)
+B4 no expone HTTP. `PricingService` cotiza en el servidor; el front del carrito (F4) sigue con totales solo informativos.
+Checkout (B6) recibe por ítem `{ variant_id, quantity (1–20), prints: [{ zone, print_size_code, design_image_id, placement }] }` más datos del cliente y método de envío. Respuesta: `{ checkout_url, public_token }`.
+Si el body trae `price`, `unit_price`, `subtotal`, `shipping_cost` o `total` (o los mismos bajo `items.*`): 422.
 
 ### 2.11 Checkout y retorno (F5, PENDIENTE: B6)
 - `POST /checkout` → 201 `{ checkout_url, public_token }`. 422 por campo. 502 si falla Mercado Pago (el carrito no se toca).
@@ -108,7 +109,7 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 | Catálogo (F2) | `GET /catalogo`, `GET /catalogo/{product}` | ⬜ pendiente |
 | Aviso de stock (F2) | `POST /avisos-stock` | ⬜ depende de B7 |
 | Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en el checkout (B6) | ✅ tests. Sin endpoint público |
-| Carrito (F4) | Ninguno; precios en checkout | ⬜ depende de B4 |
+| Carrito (F4) | Ninguno; `PricingService` sin HTTP | ✅ B4 servicio listo; F4 sigue informativo hasta checkout (B6) |
 | Cotización de envío (F5) | `POST /envios/cotizar` | ⬜ depende de B5 |
 | Checkout (F5) | `POST /checkout`, retornos | ⬜ depende de B6 |
 | Admin (F6) | rutas `/admin/*` | ⬜ depende de B7 y B8 |
