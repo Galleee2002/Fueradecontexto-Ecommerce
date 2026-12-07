@@ -61,11 +61,13 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 
 ## Pedidos y postventa
 
-* Estados: pago recibido, en producción, enviado, entregado.
-* Notificaciones al cliente por email (MVP) y WhatsApp (segunda etapa).
+* Estados: pendiente de pago → pago recibido → en producción → enviado → entregado. También cancelado (sin pago en 24 h o falla al crear la preferencia de MP).
+* Las transiciones viven en `OrderStatus` / `OrderStatusService`. El admin solo avanza `paid → in_production → shipped → delivered`.
+* Cada cambio de estado encola un email al cliente (`OrderStatusChanged`). WhatsApp queda para la segunda etapa.
+* Aviso de reposición: `POST /avisos-stock` guarda el email; al volver stock de 0 a >0 se envía el mail y se borra el registro.
 * Entrega estimada: 4 a 7 días hábiles, a domicilio o a sucursal.
 * Sin factura electrónica por ahora.
-* Devoluciones solo por error de estampado o desperfecto de la prenda.
+* Devoluciones solo por error de estampado o desperfecto de la prenda. En el MVP se anotan como `internal_note` del pedido (sin estado propio).
 * Compras mayoristas: el cliente contacta directamente a la dueña del negocio.
 
 ## Diseño

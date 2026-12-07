@@ -1,14 +1,13 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class StoreVariantRequest extends FormRequest
+class LoginRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // La autorización por rol de admin llega en B8.
         return true;
     }
 
@@ -18,7 +17,8 @@ class StoreVariantRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'stock' => ['required', 'integer', 'min:0'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
         ];
     }
 }

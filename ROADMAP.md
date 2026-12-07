@@ -33,10 +33,14 @@ Fuera del MVP (segunda etapa): notificaciones por WhatsApp y reportes. Ver la se
 
 - **Base del proyecto:** Laravel 13 con Inertia (servidor y adaptador de React), React + TypeScript y Tailwind 4 conectados con Vite. Página de prueba `Home`.
 - **Dependencias del stack instaladas:** Zod, Zustand, React Hook Form con `@hookform/resolvers`, SDK de Mercado Pago y driver S3 para Cloudflare R2.
-- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones aplicadas: `users`, `cache`, `jobs`, `product_types`, `products`, `product_variants`, `print_sizes` (con `width_cm` y `height_cm`), `design_images` y `settings`.
+- **Base de datos:** Neon (PostgreSQL 18). Conexión verificada. Migraciones: `users` (con `is_admin`), `cache`, `jobs`, `product_types`, `products`, `product_variants`, `print_sizes` (con `width_cm` y `height_cm`), `design_images`, `settings`, `orders`, `order_items`, `order_item_prints` y `stock_alerts`.
 - **Host de Neon:** `DB_HOST` apunta al host directo, no al pooler. El pooler falla con migraciones (SQLSTATE 25P02).
 - **Caché, sesiones y colas:** en la base de datos (`CACHE_STORE`, `SESSION_DRIVER` y `QUEUE_CONNECTION` valen `database`). Ver sección 8.
-- **Tests:** `php artisan test` pasa (36/36) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
+- **Inertia compartido:** `HandleInertiaRequests` expone `auth`, `printZones`, `printSizes` y `shippingFreeFrom` (vía `SharedCatalogData`). Types en `resources/js/types/`.
+- **Catálogo HTTP:** `GET /catalogo` y `GET /catalogo/{product}` (`CatalogController`) con stubs Inertia `Catalog/Index` y `Catalog/Show`. Falta la UI real de F2. `POST /avisos-stock` listo (B7).
+- **Pedidos (B7):** `OrderStatus` + `OrderStatusService`, mail `OrderStatusChanged`, comando `orders:cancel-unpaid` (horario). Admin: listado, detalle, `PATCH .../estado` y `PATCH .../nota` con stubs Inertia. Checkout/creación del pedido sigue en B6.
+- **Admin (B8 parcial):** login por email y contraseña, middleware `admin`, CRUD de productos/variantes, stock (`VariantBackInStock` → mail B7), ajustes y pedidos (máquina de estados B7). Comando `php artisan admin:create`.
+- **Tests:** `php artisan test` pasa (93/93) con `APP_KEY` definida y `pnpm build` ejecutado. Usa SQLite en memoria, definido en `phpunit.xml`.
 
 ---
 
@@ -51,7 +55,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 | `product_variants` | Talle + color: `product_id`, `size`, `color`, `stock` (entero ≥ 0). |
 | `print_sizes` | Tamaños de estampa: `code` (`10cm`, `20x30`, `30x40`, `40x50`), `surcharge`, `allowed_front`, `allowed_back`, `allowed_sleeve`. |
 | `design_images` | Imágenes subidas por el cliente: `id` (UUID), `path` en R2, `width_px`, `height_px`, `expires_at` (nulo cuando se usa en un pedido). |
-| `orders` | `public_token` (UUID), `status`, `subtotal`, `shipping_cost`, `total`, datos de contacto (`first_name`, `last_name`, `email`, `phone`), `shipping_method`, dirección (`postal_code`, `province`, `city`, `street`, `street_number`, `apartment` y `notes` nullable) o sucursal elegida (`branch_id`, `branch_name`), `mp_payment_id` (único), `needs_review` (booleano). |
+| `orders` | `public_token` (UUID), `status`, `subtotal`, `shipping_cost`, `total`, datos de contacto (`first_name`, `last_name`, `email`, `phone`), `shipping_method`, dirección (`postal_code`, `province`, `city`, `street`, `street_number`, `apartment` y `notes` nullable) o sucursal elegida (`branch_id`, `branch_name`), `mp_payment_id` (único), `needs_review` (booleano), `internal_note` (nullable, devoluciones y notas del admin). |
 | `order_items` | Copia de la compra: `product_variant_id`, nombre, talle, color, `unit_price`, `quantity`. |
 | `order_item_prints` | Estampas de cada ítem: `order_item_id`, `print_size_id`, `design_image_id`, `zone` (obligatoria, lista cerrada: `front_center`, `front_left_chest`, `front_right_chest`, `back_center`, `sleeve_left`, `sleeve_right`; decisión cerrada con la dueña), `side` (`front`, `back`, `sleeve`, derivado de `zone`), `placement` (texto opcional, hasta 120 caracteres). La zona no es variante: no entra en stock. |
 | `stock_alerts` | Avisos de reposición: `email`, `product_variant_id`, con restricción única por par. Se borran al enviarse. |
@@ -107,7 +111,7 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 
 El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 
-### B3. Configurador: estampas e imágenes: 🔄
+### B3. Configurador: estampas e imágenes: ✅
 **Objetivo:** validar la personalización en el servidor y guardar las imágenes del cliente.
 
 **Especificación técnica:**
@@ -131,11 +135,9 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 - [x] Cada regla de zona, cantidad y tamaño tiene un test de caso válido y otro inválido.
 - [x] Un PNG sin alfa y un PNG chico se rechazan.
 - [x] La imagen queda en R2 y el registro guarda `path`, `width_px` y `height_px`. El `id` de la fila es el del archivo.
-- [x] El job de limpieza borra solo imágenes vencidas y sin pedido (`design-images:prune`, cada hora).
+- [x] El job de limpieza borra solo imágenes vencidas y sin pedido (`design-images:prune`, cada hora; scheduler en `routes/console.php`).
 - [x] Un test verifica que agregar estampas no cambia el stock.
-
-Pendientes de B3:
-- Producción: configurar el cron `* * * * * php artisan schedule:run` para que corra el job de limpieza (hosting sin definir). La prueba manual contra R2 (`POST /diseños/imagenes`, `curl -I` y `design-images:prune`) ya pasó en local.
+- [x] Prueba manual contra R2: `POST /diseños/imagenes`, `curl -I` de la URL y `design-images:prune`.
 
 ### B4. Precios y totales: ✅
 **Objetivo:** que el servidor sea la fuente de verdad del precio.
@@ -214,17 +216,19 @@ Pendientes de B3:
 
 **Bloqueado por:** credenciales de Mercado Pago. Desarrollar con credenciales de prueba.
 
-### B7. Pedidos, estados y notificaciones: ⬜
+### B7. Pedidos, estados y notificaciones: ✅
 **Objetivo:** gestionar el ciclo del pedido y avisar al cliente.
 
 **Especificación técnica:**
 - Estados y transiciones válidas:
   - `pending_payment` → `paid` (pago aprobado) o `cancelled` (sin pago en 24 h, o error al crear la preferencia).
   - `paid` → `in_production` → `shipped` → `delivered`.
-- Las transiciones viven en un único lugar: un enum `OrderStatus` con `canTransitionTo()`. Ningún controlador cambia el estado directamente.
-- Cada cambio de estado encola el `Mailable` `OrderStatusChanged` (`QUEUE_CONNECTION=database`).
-- Aviso de reposición: un job `NotifyStockBackInStock` envía el email a cada registro de `stock_alerts` de la variante y luego borra esos registros.
-- Las devoluciones no tienen estado propio en el MVP. Se registran como nota interna del pedido (propuesta).
+- Las transiciones viven en un único lugar: un enum `OrderStatus` con `canTransitionTo()`. Ningún controlador cambia el estado directamente (`OrderStatusService`).
+- Cada cambio de estado encola el `Mailable` `OrderStatusChanged` (`QUEUE_CONNECTION=database`, 3 intentos).
+- Aviso de reposición: `POST /avisos-stock`; listener de `VariantBackInStock` encola `NotifyStockBackInStock`, que envía el email y borra `stock_alerts`.
+- Comando `orders:cancel-unpaid` (horario): cancela `pending_payment` con más de 24 h.
+- Devoluciones: `internal_note` en el pedido (sin estado propio).
+- Admin: `GET /admin/pedidos`, detalle, `PATCH .../estado` (solo transiciones del panel) y `PATCH .../nota`. Stubs Inertia; UI en F6. Crear el pedido al pagar es B6.
 
 **Comportamiento esperado:**
 - Transición inválida (por ejemplo `shipped` → `paid`): excepción de dominio. En el admin responde 422.
@@ -232,33 +236,31 @@ Pendientes de B3:
 - Si el cliente anota el mismo email dos veces para una variante, queda un solo registro.
 
 **Cumplimiento:**
-- [ ] Test de cada transición válida y de una inválida por estado.
-- [ ] Cambiar el precio de un producto no modifica `order_items` existentes.
-- [ ] Cada cambio de estado encola un email (`Mail::fake()` y `Queue::fake()`).
-- [ ] Al volver a stock, el aviso se envía una vez y los registros se borran.
+- [x] Test de cada transición válida y de una inválida por estado.
+- [x] Cambiar el precio de un producto no modifica `order_items` existentes.
+- [x] Cada cambio de estado encola un email (`Mail::fake()`).
+- [x] Al volver a stock, el aviso se envía una vez y los registros se borran.
 
-### B8. Administración (acceso y operaciones): ⬜
+### B8. Administración (acceso y operaciones): 🔄
 **Objetivo:** permitir a la dueña gestionar productos, stock y pedidos.
 
 **Especificación técnica:**
-- Campo `users.is_admin`. El primer admin se crea con un comando `php artisan admin:create` (propuesta). No hay registro público.
-- Middleware `admin`: responde 403 a usuarios autenticados que no son admin. Sin sesión, redirige al login.
-- Rutas bajo `/admin`:
-  - Productos, con variantes anidadas (`resource`).
-  - Pedidos: listado, detalle y `PATCH /admin/pedidos/{order}/estado`.
-  - Ajustes (`settings`).
-- Las validaciones van en Form Requests. Los cálculos reutilizan los servicios de B4, B5, B6 y B7. No se duplica lógica.
-- Login por sesión con driver `database`. El método de login está pendiente de definir (sección 6).
+- Campo `users.is_admin` (migración aplicada, default `false`). El primer admin se crea con `php artisan admin:create` (email y contraseña, sin registro público ni recupero de clave).
+- Middleware `admin`: responde 403 a usuarios autenticados que no son admin. Sin sesión, redirige a `/admin/login`.
+- Login por sesión (`SESSION_DRIVER=database`) con email y contraseña.
+- Rutas bajo `/admin` listas: productos con variantes anidadas (`resource`), stock (`PATCH .../stock`) y ajustes (`GET/PUT /admin/ajustes` de `shipping_free_from`, `product_types.base_price` y `print_sizes.surcharge`).
+- Pedidos (`GET /admin/pedidos`, detalle, `PATCH .../estado`, `PATCH .../nota`): usan `OrderStatus` / `OrderStatusService` (B7). El admin no copia la máquina de estados.
+- Las validaciones van en Form Requests. Los precios los sigue calculando `PricingService` (B4). El stock dispara `VariantBackInStock`; el mail lo encola B7.
 
 **Comportamiento esperado:**
-- Edición de stock: `PATCH` con el valor final. Si pasa de 0 a más de 0, dispara los avisos de B2.
+- Edición de stock: `PATCH` con el valor final. Si pasa de 0 a más de 0, dispara `VariantBackInStock` (B7 envía los mails).
 - Cambio de estado: solo transiciones válidas de B7. El admin no puede saltear estados.
-- Un producto con pedidos asociados no se borra. Se desactiva (propuesta).
+- Un producto con filas en `order_items` no se borra: `DELETE` lo deja `active = false`.
 
 **Cumplimiento:**
-- [ ] Un visitante sin sesión es redirigido al login. Un cliente autenticado recibe 403 en `/admin`.
-- [ ] Subir stock de 0 a más de 0 dispara los avisos.
-- [ ] Un cambio de estado inválido se rechaza desde la API del admin.
+- [x] Un visitante sin sesión es redirigido al login. Un cliente autenticado recibe 403 en `/admin`.
+- [x] Subir stock de 0 a más de 0 dispara `VariantBackInStock` (B7 envía el mail).
+- [x] Un cambio de estado inválido se rechaza desde la API del admin.
 
 ---
 
@@ -275,7 +277,7 @@ Pendientes de B3:
   - `--color-success: #22C55E`, `--color-warning: #F5B82E`, `--color-danger: #FF4D4F` (provisorios hasta validar).
 - Layouts en `resources/js/layouts/`: `AppLayout.tsx` (header, contenido y footer) y `AdminLayout.tsx`.
 - Páginas en `resources/js/pages/`, con la convención de Inertia (`Catalog/Index.tsx`).
-- Tipos de props compartidos en `resources/js/types/`.
+- Tipos de props compartidos en `resources/js/types/` (`shared.ts`, `catalog.ts`, `index.ts`): ya existen.
 - Mobile first: se diseña para 375 px y se escala con los breakpoints por defecto de Tailwind.
 
 **Comportamiento esperado:**
@@ -288,14 +290,14 @@ Pendientes de B3:
 - [ ] El layout se revisa en 375 px y en 1280 px.
 - [ ] Los colores de estado tienen su uso definido, aunque sea provisorio.
 
-### F2. Catálogo: ⬜
+### F2. Catálogo: 🔄
 **Objetivo:** mostrar productos con variantes de talle y color.
 
 **Especificación técnica:**
-- `Catalog/Index.tsx`: listado por tipo. El servidor manda `from_price` ya calculado.
-- `Catalog/Show.tsx`: selector de talle y color (`VariantSelector`) con estado local.
-- El stock llega en las props de cada variante. Cambiar de variante no hace peticiones.
-- Aviso de reposición: formulario con React Hook Form y Zod (`email`, `product_variant_id`) que envía a `POST /avisos-stock`.
+- Backend listo: `CatalogController` + rutas `GET /catalogo` y `GET /catalogo/{product}` (solo `active`). `fromPrice` = `product_types.base_price`. `widthCm` = columna del producto o fallback `config/configurador.php` → `provisional_garment_width_cm`.
+- Stubs Inertia: `Catalog/Index.tsx` y `Catalog/Show.tsx` (listado mínimo; falta UI real).
+- UI pendiente: selector de talle y color (`VariantSelector`) con estado local. El stock llega en las props de cada variante. Cambiar de variante no hace peticiones.
+- Aviso de reposición: formulario con React Hook Form y Zod (`email`, `product_variant_id`) que envía a `POST /avisos-stock` (backend B7 listo; UI pendiente).
 
 **Comportamiento esperado:**
 - Variante sin stock: botón de compra deshabilitado, leyenda "Sin stock" y formulario de aviso visible.
@@ -303,6 +305,7 @@ Pendientes de B3:
 - Sin productos activos: mensaje "Próximamente".
 
 **Cumplimiento:**
+- [x] Rutas y props de catálogo con tests (`CatalogPagesTest`). Stubs renderizan Index/Show.
 - [ ] Cambiar talle o color actualiza el stock sin recargar la página.
 - [ ] Una variante agotada no permite pasar al configurador.
 - [ ] El email se valida en el cliente con Zod y en el servidor con Form Request.
@@ -422,14 +425,13 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 |---|---|---|
 | Precio base de gorras | B2 | Valor provisorio en el seeder |
 | Credenciales de Correo Argentino | B5 | Proveedor de prueba |
-| Peso y medidas por prenda | B5, F3 | Valores provisorios por tipo |
+| Peso y medidas por prenda | B5, F3 | `provisional_garment_width_cm` por tipo en `config/configurador.php` |
 | Credenciales de Mercado Pago | B6 | Credenciales de prueba |
 | Colores de estado | F1 | Valores provisorios de CLAUDE.md |
 | Colores de variantes de prenda | B2, F2 | Lista editable |
 | Qué tamaños son "grandes" en mangas | B3 | Solo 10 cm en mangas |
 | Hosting y presupuesto | Despliegue | Desarrollo local |
 | Documento (DNI) del destinatario | B5, F5 | Confirmar si lo exige Correo Argentino |
-| Método de login del admin | B8, F6 | Login por sesión, usuario creado por comando |
 | Stock agotado antes de aprobar el pago | B6 | `needs_review` y aviso por email (propuesta) |
 | Límite de estampas por prenda | B3 | Sin límite numérico, solo remeras y buzos |
 | Resolución mínima de la imagen | B3 | 150 dpi (propuesta) |
@@ -438,12 +440,12 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 
 ## 7. Orden sugerido
 
-1. **F1:** terminar tokens y layout. Corre en paralelo con B2.
-2. **B2 y F2:** catálogo. F3 puede prototiparse en paralelo con datos de prueba.
-3. **B3 y F3:** configurador y vista previa.
-4. **B4 y F4:** precios y carrito.
-5. **B5, B6 y F5:** envíos, pagos y checkout.
-6. **B7, B8 y F6:** pedidos y panel de administración.
+1. **F1:** terminar tokens y layout.
+2. **F2 UI:** sobre stubs de catálogo y props `shared` (incluye formulario de aviso de stock; backend B7 listo).
+3. **F3:** configurador y vista previa (subida B3 y props shared ya disponibles).
+4. **F4:** carrito (B4 servicio listo).
+5. **B5, B6 y F5:** envíos, pagos y checkout (B6 crea el pedido y llama a `OrderStatusService`).
+6. **F6:** UI del panel (backend B8 + pedidos B7 listos; stubs Inertia).
 7. **F7:** páginas informativas y revisión final del MVP.
 
 ---
@@ -457,6 +459,7 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 - **ORM:** Eloquent.
 - **Zonas de estampa:** la lista de zonas es una constante de código, única y compartida por el backend. Las reglas de tamaño por zona son datos (columnas `allowed_*` de `print_sizes`), y el front las recibe desde el servidor con Inertia. No hay copia de las reglas en el código del front.
 - **Precios:** el servidor es la fuente de verdad. `PricingService` calcula montos desde `product_types`, `print_sizes` y `settings`. El cliente no envía precios.
+- **Login del admin:** sesión con email y contraseña. Sin registro público ni recupero de clave. El primer admin se crea con `php artisan admin:create`.
 
 ---
 

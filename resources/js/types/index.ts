@@ -15,3 +15,15 @@ export type {
     CatalogType,
     CatalogVariant,
 } from './catalog';
+
+export type {
+    AdminProductFormPayload,
+    AdminProductRow,
+    AdminProductTypeOption,
+    AdminProductsFormProps,
+    AdminProductsIndexProps,
+    AdminSettingsEditProps,
+    AdminSettingsPrintSize,
+    AdminSettingsProductType,
+    AdminVariantRow,
+} from './admin';

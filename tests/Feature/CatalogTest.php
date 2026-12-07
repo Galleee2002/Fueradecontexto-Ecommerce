@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Requests\StoreVariantRequest;
+use App\Http\Requests\Admin\UpdateVariantStockRequest;
 use App\Models\PrintSize;
 use App\Models\Product;
 use App\Models\ProductType;
@@ -96,7 +96,7 @@ class CatalogTest extends TestCase
 
     public function test_validacion_de_stock_acepta_cero_y_rechaza_negativos_y_decimales(): void
     {
-        $reglas = (new StoreVariantRequest)->rules();
+        $reglas = (new UpdateVariantStockRequest)->rules();
 
         $this->assertFalse(Validator::make(['stock' => 0], $reglas)->fails());
         $this->assertTrue(Validator::make(['stock' => -1], $reglas)->fails());

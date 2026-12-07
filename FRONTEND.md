@@ -15,7 +15,7 @@ Fuente de alcance: [ROADMAP.md](ROADMAP.md) y [CLAUDE.md](CLAUDE.md). Si difiere
 
 | Hito | Estado | Archivos clave |
 |---|---|---|
-| F1 Base visual | 🔄 | `app.css` solo tiene `@import "tailwindcss"`. Faltan tokens `@theme`, `layouts/AppLayout.tsx`, `layouts/AdminLayout.tsx`. Types base en `resources/js/types/`. |
+| F1 Base visual | 🔄 | Tokens `@theme` en `app.css`. Faltan `layouts/AppLayout.tsx`, `layouts/AdminLayout.tsx`. Types base en `resources/js/types/`. |
 | F2 Catálogo | 🔄 | Backend listo. Stubs `Catalog/Index.tsx` y `Catalog/Show.tsx`. Falta UI real (selectors, sin stock, aviso). |
 | F3 Configurador | ⬜ | Sin store, schema ni preview. |
 | F4 Carrito | ⬜ | Sin store. |
@@ -23,7 +23,7 @@ Fuente de alcance: [ROADMAP.md](ROADMAP.md) y [CLAUDE.md](CLAUDE.md). Si difiere
 | F6 Admin | ⬜ | Sin páginas. |
 | F7 Info | ⬜ | Sin páginas. |
 
-Existente: `resources/js/app.tsx`, `resources/js/pages/Home.tsx`, stubs de catálogo y types.
+Existente: `resources/js/app.tsx`, `resources/js/pages/Home.tsx`, stubs `Catalog/Index` y `Catalog/Show`, types (`shared`, `catalog`), rutas `/catalogo`.
 
 ## 2. Contratos
 
@@ -58,11 +58,11 @@ La resolución mínima es sin importar la orientación. El front la muestra como
 - Expira en 24 h si no se usa en un pedido.
 
 ### 2.6 Props de Inertia compartidas (✅)
-Todas las páginas de cliente reciben un bloque `shared` con:
+`HandleInertiaRequests` + `SharedCatalogData`. Van al root de las page props (tipo `SharedProps` en `resources/js/types/shared.ts`), no bajo una clave `shared`:
 ```ts
 type SharedProps = {
   auth: { user: { id: number; is_admin: boolean } | null };
-  printZones: { code: PrintZone; side: 'front' | 'back' | 'sleeve' }[];
+  printZones: { code: PrintZoneCode; side: 'front' | 'back' | 'sleeve' }[];
   printSizes: { code: string; surcharge: number; widthCm: number; heightCm: number; minPx: [number, number]; allowed: { front: boolean; back: boolean; sleeve: boolean } }[];
   shippingFreeFrom: number; // settings.shipping_free_from
 };
@@ -74,8 +74,10 @@ type SharedProps = {
 - `GET /catalogo/{product}` → `Catalog/Show`: `{ product: { id, name, description, typeCode, customizable, allowsMultiplePrints, widthCm }, variants: [{ id, size, color, stock }] }`. Solo `active`. `widthCm` = columna o provisorio por tipo en `config/configurador.php`.
 - Las variantes llegan completas. Cambiar talle o color no hace peticiones.
 
-### 2.8 Aviso de reposición (F2, PENDIENTE: tabla `stock_alerts` y B7)
-`POST /avisos-stock` con `{ email, product_variant_id }`. 201 con mensaje. Si ya existe el par, responde igual sin duplicar. 422 si el email es inválido.
+### 2.8 Aviso de reposición (F2 UI pendiente; backend B7 ✅)
+`POST /avisos-stock` con `{ email, product_variant_id }`. Throttle 10/min. CSRF como el resto de rutas web.
+- 201: `{ "message": "Te avisamos cuando vuelva el stock." }` (también si el par ya existía; no duplica).
+- 422: email inválido o variante inexistente (`errors` por campo).
 
 ### 2.9 Envíos (F5, PENDIENTE: B5)
 `POST /envios/cotizar` con `{ postal_code }` (alfanumérico, máx. 8). Respuesta: opciones `domicilio` y `sucursal` con `{ method, price, min_days: 4, max_days: 7 }`. `sucursal` incluye `branches: [{ id, name, address }]`. 422 por CP inválido. 503 con "No pudimos calcular el envío. Intentá de nuevo en unos minutos." si el proveedor no responde en 5 s.
@@ -90,11 +92,18 @@ Si el body trae `price`, `unit_price`, `subtotal`, `shipping_cost` o `total` (o 
 - `GET /checkout/aprobado|pendiente|error?token=...`: el backend lee el estado real del pedido por `public_token`. Nunca confiar en los parámetros de la URL de MP.
 - Estados visibles: `pending_payment`, `paid` (con `needs_review` posible), `cancelled`.
 
-### 2.12 Admin (F6, PENDIENTE: B8 y B7)
-- Login y `/admin/*` detrás del middleware `admin` (403 para no admin, redirect al login sin sesión).
-- Productos y variantes: `resource` anidado. Stock: `PATCH` con valor final.
-- Pedidos: listado paginado (10–50), detalle, `PATCH /admin/pedidos/{order}/estado`. El selector muestra solo `allowedTransitions` que devuelve el servidor.
-- Errores 422 por campo.
+### 2.12 Admin (F6 ⬜ UI; backend login/productos/stock/ajustes/pedidos ✅)
+- Sin sesión en `/admin/*` (salvo login): redirect a `/admin/login` (302). Usuario autenticado sin `is_admin`: 403.
+- Login: `GET /admin/login` → `Admin/Login`. `POST /admin/login` `{ email, password }` (throttle 5/min). Error: 422 en `email` («Esas credenciales no coinciden.»). `POST /admin/logout`.
+- Productos: `GET/POST /admin/productos`, `GET/PUT/DELETE /admin/productos/{product}` (sin `show`). Index: `{ products` (paginado, `data[]`: `id`, `name`, `typeName`, `active`, `stockTotal`), `perPage` }`. Form: `{ product` nullable (`id`, `name`, `description`, `active`, `productTypeId`, `weightGrams`, `widthCm`, `heightCm`), `variants` (`id`, `size`, `color`, `stock`), `productTypes` (`id`, `code`, `name`) }`. `per_page` 10–50 (default 15); fuera de rango: 422.
+- Variantes: `POST/PUT/DELETE /admin/productos/{product}/variantes[/{variant}]` (scope). Stock: `PATCH .../variantes/{variant}/stock` con `{ stock }` (entero ≥ 0). De 0 a >0 dispara aviso de reposición (B7).
+- Ajustes: `GET/PUT /admin/ajustes`. Props: `{ shippingFreeFrom, productTypes: [{ id, code, name, basePrice }], printSizes: [{ id, code, surcharge }] }`. El PUT manda el conjunto completo.
+- Pedidos (stubs `Admin/Orders/Index` y `Show`; F6 arma la UI):
+  - `GET /admin/pedidos` → `{ orders` (paginado, `data[]`: `id`, `publicToken`, `status`, `statusLabel`, `customerName`, `email`, `total`, `createdAt`, `needsReview`), `perPage` }`.
+  - `GET /admin/pedidos/{order}` → `{ order: { …contacto y envío, items[].prints, internalNote, needsReview, allowedTransitions: [{ status, label }] } }`. El selector de estado solo muestra `allowedTransitions` (nunca la lista completa). El admin no marca `paid` ni `cancelled`.
+  - `PATCH /admin/pedidos/{order}/estado` con `{ status }`. Inválido: 422 en `status`.
+  - `PATCH /admin/pedidos/{order}/nota` con `{ internal_note }` (nullable, máx. 2000). No cambia el estado.
+- Errores 422 por campo. Stubs Inertia en `Admin/*`; F6 reemplaza la UI.
 
 ### 2.13 Información (F7)
 Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. Linkeadas desde el footer. Textos según CLAUDE.md.
@@ -105,30 +114,32 @@ Sin backend. `Info/Envios.tsx`, `Info/Devoluciones.tsx`, `Info/Mayoristas.tsx`. 
 |---|---|---|
 | Layout y tokens (F1) | Ninguno | Listo |
 | Subida de estampa (F3) | `POST /diseños/imagenes` | ✅ código, tests con disco falso y prueba manual contra R2 |
-| Props compartidas (F3, F5) | `shared` (2.6) | ✅ |
+| Props compartidas (F3, F5) | page props 2.6 (`auth`, `printZones`, `printSizes`, `shippingFreeFrom`) | ✅ |
 | Catálogo (F2) | `GET /catalogo`, `GET /catalogo/{product}` | ✅ stubs Inertia; falta UI F2 |
-| Aviso de stock (F2) | `POST /avisos-stock` | ⬜ depende de B7 |
+| Aviso de stock (F2) | `POST /avisos-stock` | ✅ backend; UI F2 pendiente |
 | Validación de estampas (F3) | Ninguno público. `PrintValidator` se usa en el checkout (B6) | ✅ tests. Sin endpoint público |
 | Carrito (F4) | Ninguno; `PricingService` sin HTTP | ✅ B4 servicio listo; F4 sigue informativo hasta checkout (B6) |
 | Cotización de envío (F5) | `POST /envios/cotizar` | ⬜ depende de B5 |
 | Checkout (F5) | `POST /checkout`, retornos | ⬜ depende de B6 |
-| Admin (F6) | rutas `/admin/*` | ⬜ depende de B7 y B8 |
+| Admin login / productos / stock / ajustes (F6) | `/admin/login`, `/admin/productos`, stock, `/admin/ajustes` | ✅ stubs; UI F6 pendiente |
+| Admin pedidos (F6) | `/admin/pedidos*` | ✅ backend + stubs; UI F6 pendiente |
 | Info (F7) | Ninguno | Listo |
 
 ## 4. Bloqueos y decisiones abiertas
 
 - **F3 necesita decidir:** ¿hay endpoint para validar las estampas antes del checkout? B3 no lo agrega. `PrintValidator` ya cubre las reglas y se usa en el checkout (B6). Si F3 lo necesita, la opción mínima es `POST /diseños/validar`. Hasta decidir, F3 puede usar la subida real (2.5) y props shared (2.6).
 - **Medidas de la prenda** (`widthCm` en `products`): nullable. Fallback: `config/configurador.php` → `provisional_garment_width_cm`.
-- **F2 aviso de stock** espera B7.
-- **B5, B6 y B8** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba. `users.is_admin` ya existe (default false).
+- **F2 aviso de stock:** backend listo; falta el formulario en la UI.
+- **B5 y B6** esperan credenciales o su propio hito. Mercado Pago usa credenciales de prueba. B6 crea el pedido y llama a `OrderStatusService`.
+- **B8** listo en login, productos, stock, ajustes y pedidos (máquina B7). UI en F6.
 
 ## 5. Orden de trabajo para frontend
 
 1. F1: tokens, `AppLayout`. Types base ya existen en `resources/js/types/`.
-2. F2 UI sobre stubs de catálogo y props `shared` (sin el formulario de aviso).
+2. F2 UI sobre stubs de catálogo y props `shared` (incluye formulario de aviso 2.8).
 3. F3 prototipo con props reales 2.2–2.6. Conectar la subida real con 2.5.
 4. F4 carrito (sin backend de precios; solo cantidades y totales informativos).
-5. F5, F6 y F7 cuando su backend esté ✅ en la sección 3.
+5. F5 cuando B5/B6 estén ✅. F6 (productos + pedidos) y F7 cuando corresponda.
 
 ## 6. Criterios de cierre (del ROADMAP)
 

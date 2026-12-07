@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductVariant extends Model
 {
+    /** Talles permitidos. Única cubre gorra y cubrecalzado del seeder. */
+    public const SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Única'];
+
     protected $fillable = ['product_id', 'size', 'color', 'stock'];
 
     protected function casts(): array
