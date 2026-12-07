@@ -38,6 +38,7 @@ class PricingService
         $variants = ProductVariant::query()
             ->with('product.productType')
             ->whereIn('id', $variantIds)
+            ->whereHas('product', fn ($query) => $query->where('active', true))
             ->get()
             ->keyBy('id');
 

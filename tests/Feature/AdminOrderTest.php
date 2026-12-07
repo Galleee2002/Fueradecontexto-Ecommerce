@@ -28,7 +28,7 @@ class AdminOrderTest extends TestCase
 
         $this->withoutVite();
         $this->seed([CatalogSeeder::class, SettingsSeeder::class]);
-        $this->admin = User::factory()->create(['is_admin' => true]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_visitante_sin_sesion_redirige_a_login(): void
@@ -38,7 +38,7 @@ class AdminOrderTest extends TestCase
 
     public function test_usuario_sin_admin_recibe_403(): void
     {
-        $client = User::factory()->create(['is_admin' => false]);
+        $client = User::factory()->create();
 
         $this->actingAs($client)
             ->get('/admin/pedidos')

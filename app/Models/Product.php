@@ -94,4 +94,3 @@ class Product extends Model
             ->exists();
     }
 }
-

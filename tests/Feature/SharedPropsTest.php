@@ -46,7 +46,7 @@ class SharedPropsTest extends TestCase
 
     public function test_auth_expone_is_admin_del_usuario_autenticado(): void
     {
-        $user = User::factory()->create(['is_admin' => true]);
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->get('/catalogo')

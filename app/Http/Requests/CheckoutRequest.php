@@ -22,7 +22,7 @@ class CheckoutRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'items' => ['required', 'array', 'min:1'],
+            'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.variant_id' => ['required', 'integer', Rule::exists('product_variants', 'id')],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
             'items.*.prints' => ['present', 'array'],
@@ -53,6 +53,7 @@ class CheckoutRequest extends FormRequest
         return [
             'items.required' => 'El carrito está vacío.',
             'items.min' => 'El carrito está vacío.',
+            'items.max' => 'El carrito admite hasta 50 ítems.',
             'items.*.variant_id.required' => 'Elegí una variante.',
             'items.*.variant_id.exists' => 'La variante elegida no es válida.',
             'items.*.quantity.required' => 'Indicá la cantidad.',

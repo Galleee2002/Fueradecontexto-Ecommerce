@@ -56,6 +56,18 @@ class PricingTest extends TestCase
         $this->assertSame($esperado, $quote['total']);
     }
 
+    public function test_producto_inactivo_no_se_puede_cotizar(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $variant->product->update(['active' => false]);
+
+        $this->expectException(ValidationException::class);
+
+        app(PricingService::class)->quote([
+            ['variant_id' => $variant->id, 'quantity' => 1, 'prints' => []],
+        ]);
+    }
+
     public function test_subtotal_suma_unitario_por_cantidad_en_varios_items(): void
     {
         $this->envioGratisDesde(0);

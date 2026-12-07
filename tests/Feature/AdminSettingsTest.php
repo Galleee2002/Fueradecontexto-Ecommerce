@@ -24,7 +24,7 @@ class AdminSettingsTest extends TestCase
 
         $this->withoutVite();
         $this->seed([CatalogSeeder::class, SettingsSeeder::class]);
-        $this->admin = User::factory()->create(['is_admin' => true]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_admin_actualiza_ajustes(): void
@@ -64,7 +64,7 @@ class AdminSettingsTest extends TestCase
 
     public function test_no_admin_recibe_403_en_ajustes(): void
     {
-        $client = User::factory()->create(['is_admin' => false]);
+        $client = User::factory()->create();
 
         $this->actingAs($client)
             ->get('/admin/ajustes')

@@ -9,8 +9,7 @@ class CreateAdmin extends Command
 {
     protected $signature = 'admin:create
                             {--name= : Nombre del admin}
-                            {--email= : Email del admin}
-                            {--password= : Contraseña (mínimo 8 caracteres)}';
+                            {--email= : Email del admin}';
 
     protected $description = 'Crea el primer usuario administrador (sin registro público)';
 
@@ -18,7 +17,7 @@ class CreateAdmin extends Command
     {
         $name = $this->option('name') ?: $this->ask('Nombre');
         $email = $this->option('email') ?: $this->ask('Email');
-        $password = $this->option('password') ?: $this->secret('Contraseña');
+        $password = $this->secret('Contraseña (mínimo 8 caracteres)');
 
         if (! is_string($name) || trim($name) === '') {
             $this->error('El nombre es obligatorio.');
@@ -44,12 +43,13 @@ class CreateAdmin extends Command
             return self::FAILURE;
         }
 
-        User::query()->create([
+        // is_admin no es asignable en masa: se fuerza solo desde este comando.
+        $admin = new User([
             'name' => trim($name),
             'email' => $email,
             'password' => $password,
-            'is_admin' => true,
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->info("Admin creado: {$email}");
 

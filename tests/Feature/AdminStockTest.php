@@ -23,7 +23,7 @@ class AdminStockTest extends TestCase
 
         $this->withoutVite();
         $this->seed([CatalogSeeder::class, SettingsSeeder::class]);
-        $this->admin = User::factory()->create(['is_admin' => true]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_stock_de_cero_a_positivo_dispara_evento(): void

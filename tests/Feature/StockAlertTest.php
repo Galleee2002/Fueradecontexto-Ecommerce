@@ -70,7 +70,7 @@ class StockAlertTest extends TestCase
         Mail::fake();
         Queue::fake();
 
-        $admin = User::factory()->create(['is_admin' => true]);
+        $admin = User::factory()->admin()->create();
         $product = Product::query()
             ->whereHas('productType', fn ($q) => $q->where('code', 'remera'))
             ->firstOrFail();

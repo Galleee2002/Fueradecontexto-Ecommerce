@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Contracts\ShippingPricer;
 use App\Services\Shipping\UnavailableShippingPricer;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Login del admin: 5 intentos por minuto por combinación email + IP.
+        RateLimiter::for('login', function (Request $request) {
+            $email = mb_strtolower((string) $request->input('email'));
+
+            return Limit::perMinute(5)->by($email.'|'.$request->ip());
+        });
     }
 }

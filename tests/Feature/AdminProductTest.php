@@ -28,7 +28,7 @@ class AdminProductTest extends TestCase
 
         $this->withoutVite();
         $this->seed([CatalogSeeder::class, SettingsSeeder::class]);
-        $this->admin = User::factory()->create(['is_admin' => true]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_admin_crea_y_edita_producto(): void
@@ -136,7 +136,7 @@ class AdminProductTest extends TestCase
 
     public function test_cliente_no_admin_no_crea_producto(): void
     {
-        $client = User::factory()->create(['is_admin' => false]);
+        $client = User::factory()->create();
         $type = ProductType::query()->firstOrFail();
 
         $this->actingAs($client)

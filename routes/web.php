@@ -29,7 +29,7 @@ Route::post('/avisos-stock', [StockAlertController::class, 'store'])
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:login')
         ->name('login.store');
 
     Route::middleware('admin')->group(function () {
