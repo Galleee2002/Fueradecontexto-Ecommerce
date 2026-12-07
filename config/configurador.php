@@ -17,10 +17,11 @@ return [
 
     // Ancho de prenda (cm) para la escala de vista previa hasta tener medidas reales.
     'provisional_garment_width_cm' => [
-        'remera' => 50,
-        'buzo_redondo' => 55,
-        'buzo_capucha' => 55,
-        'gorra' => 25,
+        'remera' => 15,
+        'buzo_redondo' => 30,
+        'buzo_capucha' => 30,
+        'gorra_trucker' => 10,
+        'gorra_gabardina' => 10,
         'cubrecalzado' => 30,
     ],
 ];

@@ -29,7 +29,7 @@ class SharedPropsTest extends TestCase
                 ->component('Catalog/Index')
                 ->where('auth.user', null)
                 ->has('printZones', 6)
-                ->has('printSizes', 4)
+                ->has('printSizes', 5)
                 ->where('shippingFreeFrom', 50000)
                 ->where('printZones.0.code', 'front_center')
                 ->where('printZones.0.side', 'front')
@@ -41,7 +41,11 @@ class SharedPropsTest extends TestCase
                 ->where('printSizes.3.code', '40x50')
                 ->where('printSizes.3.allowed.front', false)
                 ->where('printSizes.3.allowed.back', true)
-                ->where('printSizes.3.allowed.sleeve', false));
+                ->where('printSizes.3.allowed.sleeve', false)
+                ->where('printSizes.4.code', '35x10')
+                ->where('printSizes.4.allowed.front', false)
+                ->where('printSizes.4.allowed.back', false)
+                ->where('printSizes.4.allowed.sleeve', true));
     }
 
     public function test_auth_expone_is_admin_del_usuario_autenticado(): void

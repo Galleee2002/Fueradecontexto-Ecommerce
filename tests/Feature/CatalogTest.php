@@ -26,9 +26,23 @@ class CatalogTest extends TestCase
 
     public function test_el_seeder_carga_tipos_tamanios_y_variantes(): void
     {
-        $this->assertSame(5, ProductType::count());
-        $this->assertSame(4, PrintSize::count());
-        $this->assertSame(40, ProductVariant::count());
+        $this->assertSame(6, ProductType::count());
+        $this->assertSame(5, PrintSize::count());
+        $this->assertSame(42, ProductVariant::count());
+
+        $trucker = ProductType::where('code', 'gorra_trucker')->firstOrFail();
+        $this->assertSame(8000, $trucker->base_price);
+        $this->assertSame(7000, $trucker->print_flat_surcharge);
+        $this->assertTrue($trucker->allows_multiple_prints);
+
+        $gabardina = ProductType::where('code', 'gorra_gabardina')->firstOrFail();
+        $this->assertSame(17000, $gabardina->base_price);
+        $this->assertSame(4000, $gabardina->print_flat_surcharge);
+
+        $remera = Product::whereHas('productType', fn ($q) => $q->where('code', 'remera'))->firstOrFail();
+        $this->assertSame(30, $remera->weight_grams);
+        $this->assertSame(15, $remera->width_cm);
+        $this->assertSame(20, $remera->height_cm);
     }
 
     public function test_cubrecalzado_no_es_personalizable(): void
@@ -45,8 +59,8 @@ class CatalogTest extends TestCase
         $this->assertFalse($grande->allowed_front);
         $this->assertTrue($grande->allowed_back);
 
-        $conManga = PrintSize::where('allowed_sleeve', true)->pluck('code')->all();
-        $this->assertSame(['10cm'], $conManga);
+        $conManga = PrintSize::where('allowed_sleeve', true)->orderBy('id')->pluck('code')->all();
+        $this->assertSame(['10cm', '35x10'], $conManga);
     }
 
     public function test_la_base_rechaza_stock_negativo(): void

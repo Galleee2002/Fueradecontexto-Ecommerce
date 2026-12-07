@@ -32,24 +32,27 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 
 ## Productos
 
-* Personalizables: remeras, buzos (cuello redondo y con capucha) y gorras.
+* Personalizables: remeras, buzos (cuello redondo y con capucha) y gorras (dos tipos: trucker y gabardina).
 * Cubrecalzados: no se personalizan, precio único.
 * Talles: S, M, L, XL, XXL, XXXL. Colores: muchos, se definen más adelante.
+* Envío (`products.weight_grams`, `width_cm` × `height_cm`): gorras 15 g y 10×10 cm; remeras 30 g y 15×20 cm; buzos 90 g y 30×20 cm. Ambas gorras comparten peso/medida.
 
 ## Precios (pueden cambiar: no deben quedar fijos en el código)
 
-* Base: remeras desde $20.000, buzos cuello redondo desde $32.000, buzos con capucha desde $35.000, cubrecalzado $20.000. Gorras: sin definir.
-* Recargo por estampa sobre el precio base: 10 cm +$3.000, 20×30 +$6.000, 30×40 +$9.000, 40×50 +$12.000.
+* Base: remeras desde $20.000, buzos cuello redondo desde $32.000, buzos con capucha desde $35.000, cubrecalzado $20.000.
+* Gorra trucker: $8.000 sin estampa (base), $15.000 con estampa.
+* Gorra gabardina: $17.000 sin estampa (base), $21.000 con estampa.
+* Recargo por estampa sobre el precio base (remeras/buzos y tamaños generales): 10 cm +$3.000, 20×30 +$6.000, 30×40 +$9.000, 40×50 +$12.000, manga 35×10 +$3.000. Las gorras usan `product_types.print_flat_surcharge` (trucker +$7.000, gabardina +$4.000) una vez si hay estampa/s.
 * Envío gratis desde $50.000. Sin compra mínima.
-* Estos montos son referencia: el código los lee de `product_types.base_price`, `print_sizes.surcharge` y `settings.shipping_free_from`. El checkout no acepta precios del cliente (`PricingService` / `CheckoutRequest`).
+* Estos montos son referencia: el código los lee de `product_types.base_price`, `product_types.print_flat_surcharge`, `print_sizes.surcharge` y `settings.shipping_free_from`. El checkout no acepta precios del cliente (`PricingService` / `CheckoutRequest`).
 
 ## Reglas del configurador
 
-* Tamaños de estampa: 10 cm, 20×30, 30×40 y 40×50.
+* Tamaños de estampa: 10 cm, 20×30, 30×40 y 40×50. En mangas: hasta 35×10 cm (largo × ancho).
 * 40×50 no se permite en el frente, solo en el dorso.
-* En las mangas solo se permite el tamaño de 10 cm, hasta definir qué tamaños se consideran grandes.
+* En las mangas el límite es 35 cm de largo y 10 cm de ancho (reemplaza la regla provisoria de “solo 10 cm”).
 * La ubicación es una zona de lista cerrada (frente centro, pecho izquierdo o derecho, espalda centro, mangas izquierda o derecha), obligatoria. No es variante: no afecta stock. Además, el cliente puede describir la ubicación en un texto libre opcional, con el texto de ayuda "Describí con precisión dónde te gustaría la estampa/s, no es obligatorio pero nos ayuda para una mejor experiencia de compra".
-* Varias estampas por prenda: solo en remeras y buzos.
+* Varias estampas por prenda: sin límite numérico en ninguna prenda personalizable.
 * Imagen del cliente: PNG con fondo transparente, hasta 10 MB. La resolución mínima la calcula el servidor a 150 dpi según el tamaño de estampa. El archivo se guarda en R2 y vence a las 24 h si no entra en un pedido.
 * La vista previa superpone la estampa sobre la prenda en la ubicación elegida, escalada a su tamaño real.
 
@@ -79,8 +82,7 @@ Segunda etapa: notificaciones por WhatsApp y reportes.
 
 ## Pendientes
 
-* Precio base de gorras.
-* Servicio y credenciales de Correo Argentino; peso y medidas por prenda.
+* Servicio y credenciales de Correo Argentino.
 * Credenciales de Mercado Pago en `.env` (flujo B6 listo; la cuenta ya existe).
 * Hosting y presupuesto.
 * Colores de estado y colores de las variantes de prenda.

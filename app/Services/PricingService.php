@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\ShippingPricer;
 use App\Models\PrintSize;
+use App\Models\ProductType;
 use App\Models\ProductVariant;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
@@ -68,7 +69,7 @@ class PricingService
                 throw ValidationException::withMessages($messages);
             }
 
-            $unitPrice = $type->base_price + $this->printSurcharge($prints);
+            $unitPrice = $type->base_price + $this->printSurcharge($type, $prints);
             $quantity = (int) $item['quantity'];
             $lineTotal = $unitPrice * $quantity;
             $subtotal += $lineTotal;
@@ -125,10 +126,15 @@ class PricingService
     /**
      * @param  array<int, array<string, mixed>>  $prints
      */
-    private function printSurcharge(array $prints): int
+    private function printSurcharge(ProductType $type, array $prints): int
     {
         if ($prints === []) {
             return 0;
+        }
+
+        // Gorras y similares: precio con/sin estampa fijo, sin sumar recargos por tamaño.
+        if ($type->print_flat_surcharge !== null) {
+            return (int) $type->print_flat_surcharge;
         }
 
         $codes = array_column($prints, 'print_size_code');

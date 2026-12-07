@@ -41,11 +41,12 @@ Tema claro: fondo `paper`, texto `ink`. Footer: fondo `ink`, texto `paper`.
 | `20x30` | 6000 | 20×30 | sí | sí | no | 1181×1772 |
 | `30x40` | 9000 | 30×40 | sí | sí | no | 1772×2362 |
 | `40x50` | 12000 | 40×50 | no | sí | no | 2362×2953 |
+| `35x10` | 3000 | 10×35 | no | no | sí | 591×2067 |
 
 La resolución mínima es sin importar la orientación. El front la muestra como ayuda; el servidor es la autoridad.
 
 ### 2.4 Reglas de estampas (servidor, B3 ✅, sin endpoint público)
-- Remera y buzos: varias estampas. Gorra: máximo 1. Cubrecalzado: ninguna (`customizable = false`).
+- Personalizables: varias estampas sin tope. Cubrecalzado: ninguna (`customizable = false`). Gorras: precio con/sin estampa vía `print_flat_surcharge` (no suman recargo por tamaño).
 - Una zona no se repite dentro del mismo ítem.
 - `placement` opcional, 0 a 120 caracteres, sin `<` ni `>`. Vacío se envía como `null`.
 - Imagen: PNG con canal alfa, hasta 10 MB, lado ≤ 10 000 px, total ≤ 16 Mpx.
@@ -106,7 +107,7 @@ Si el body de checkout trae `price`, `unit_price`, `subtotal`, `shipping_cost` o
 - Ajustes: `GET/PUT /admin/ajustes`. Props: `{ shippingFreeFrom, productTypes: [{ id, code, name, basePrice }], printSizes: [{ id, code, surcharge }] }`. El PUT manda el conjunto completo.
 - Pedidos (stubs `Admin/Orders/Index` y `Show`; F6 arma la UI):
   - `GET /admin/pedidos` → `{ orders` (paginado, `data[]`: `id`, `publicToken`, `status`, `statusLabel`, `customerName`, `email`, `total`, `createdAt`, `needsReview`), `perPage` }`.
-  - `GET /admin/pedidos/{order}` → `{ order: { …contacto y envío, items[].prints, internalNote, needsReview, allowedTransitions: [{ status, label }] } }`. El selector de estado solo muestra `allowedTransitions` (nunca la lista completa). El admin no marca `paid` ni `cancelled`.
+  - `GET /admin/pedidos/{order}` → `{ order: { …contacto y envío, items[].prints, internalNote, needsReview, allowedTransitions: [{ status, label }] } }`. Cada estampa: `{ id, zone, side, placement, printSizeCode, designImageId, url, widthPx, heightPx }`. `url` es la URL pública del PNG en R2 (`DesignImage::url()`); el admin la abre para estampar. `widthPx` y `heightPx` son los de la imagen guardada. El selector de estado solo muestra `allowedTransitions` (nunca la lista completa). El admin no marca `paid` ni `cancelled`.
   - `PATCH /admin/pedidos/{order}/estado` con `{ status }`. Inválido: 422 en `status`.
   - `PATCH /admin/pedidos/{order}/nota` con `{ internal_note }` (nullable, máx. 2000). No cambia el estado.
 - Errores 422 por campo. Stubs Inertia en `Admin/*`; F6 reemplaza la UI.

@@ -121,6 +121,48 @@ class PricingTest extends TestCase
         $this->assertSame($base, $quote['subtotal']);
     }
 
+    public function test_gorra_usa_recargo_fijo_con_o_sin_estampa(): void
+    {
+        $this->envioGratisDesde(0);
+
+        $trucker = $this->variante('gorra_trucker');
+        $tipo = ProductType::where('code', 'gorra_trucker')->firstOrFail();
+
+        $sin = app(PricingService::class)->quote([
+            ['variant_id' => $trucker->id, 'quantity' => 1, 'prints' => []],
+        ]);
+        $this->assertSame(8000, $sin['items'][0]['unit_price']);
+
+        $con = app(PricingService::class)->quote([
+            [
+                'variant_id' => $trucker->id,
+                'quantity' => 1,
+                'prints' => [
+                    $this->estampa($this->imagenPara('10cm'), 'front_center', '10cm'),
+                    $this->estampa($this->imagenPara('10cm'), 'back_center', '10cm'),
+                ],
+            ],
+        ]);
+        // Recargo fijo una vez: no suma print_sizes ni multiplica por cantidad de estampas.
+        $this->assertSame(
+            $tipo->base_price + $tipo->print_flat_surcharge,
+            $con['items'][0]['unit_price'],
+        );
+        $this->assertSame(15000, $con['items'][0]['unit_price']);
+
+        $gabardina = $this->variante('gorra_gabardina');
+        $conGabardina = app(PricingService::class)->quote([
+            [
+                'variant_id' => $gabardina->id,
+                'quantity' => 1,
+                'prints' => [
+                    $this->estampa($this->imagenPara('10cm'), 'front_center', '10cm'),
+                ],
+            ],
+        ]);
+        $this->assertSame(21000, $conGabardina['items'][0]['unit_price']);
+    }
+
     public function test_subtotal_en_umbral_da_envio_cero_sin_llamar_pricer(): void
     {
         $llamadas = 0;

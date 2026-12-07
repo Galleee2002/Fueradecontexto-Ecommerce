@@ -96,14 +96,21 @@ class OrderController extends Controller
                     'color' => $item->color,
                     'unitPrice' => $item->unit_price,
                     'quantity' => $item->quantity,
-                    'prints' => $item->prints->map(fn ($print) => [
-                        'id' => $print->id,
-                        'zone' => $print->zone->value,
-                        'side' => $print->side,
-                        'placement' => $print->placement,
-                        'printSizeCode' => $print->printSize?->code,
-                        'designImageId' => $print->design_image_id,
-                    ]),
+                    'prints' => $item->prints->map(function ($print) {
+                        $image = $print->designImage;
+
+                        return [
+                            'id' => $print->id,
+                            'zone' => $print->zone->value,
+                            'side' => $print->side,
+                            'placement' => $print->placement,
+                            'printSizeCode' => $print->printSize?->code,
+                            'designImageId' => $print->design_image_id,
+                            'url' => $image->url(),
+                            'widthPx' => $image->width_px,
+                            'heightPx' => $image->height_px,
+                        ];
+                    }),
                 ]),
             ],
         ]);

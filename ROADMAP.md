@@ -51,10 +51,10 @@ Base de referencia para B2 a B8. Los nombres se pueden ajustar al implementar.
 
 | Tabla | Contenido clave |
 |---|---|
-| `product_types` | Tipos de prenda: `code` (`remera`, `buzo_redondo`, `buzo_capucha`, `gorra`, `cubrecalzado`), `base_price`, `customizable`, `allows_multiple_prints`. |
+| `product_types` | Tipos de prenda: `code` (`remera`, `buzo_redondo`, `buzo_capucha`, `gorra_trucker`, `gorra_gabardina`, `cubrecalzado`), `base_price`, `customizable`, `allows_multiple_prints`, `print_flat_surcharge` (nullable; gorras usan recargo fijo con/sin estampa). |
 | `products` | Modelo comercial (ej. "Remera clásica"): `product_type_id`, nombre, descripción, `active`, `weight_grams`, medidas en cm (nullable hasta tenerlas). |
 | `product_variants` | Talle + color: `product_id`, `size`, `color`, `stock` (entero ≥ 0). |
-| `print_sizes` | Tamaños de estampa: `code` (`10cm`, `20x30`, `30x40`, `40x50`), `surcharge`, `allowed_front`, `allowed_back`, `allowed_sleeve`. |
+| `print_sizes` | Tamaños de estampa: `code` (`10cm`, `20x30`, `30x40`, `40x50`, `35x10`), `surcharge`, `allowed_front`, `allowed_back`, `allowed_sleeve`. |
 | `design_images` | Imágenes subidas por el cliente: `id` (UUID), `path` en R2, `width_px`, `height_px`, `expires_at` (nulo cuando se usa en un pedido). |
 | `orders` | `public_token` (UUID), `status`, `subtotal`, `shipping_cost`, `total`, datos de contacto (`first_name`, `last_name`, `email`, `phone`), `shipping_method`, dirección (`postal_code`, `province`, `city`, `street`, `street_number`, `apartment` y `notes` nullable) o sucursal elegida (`branch_id`, `branch_name`), `mp_payment_id` (único), `needs_review` (booleano), `internal_note` (nullable, devoluciones y notas del admin). |
 | `order_items` | Copia de la compra: `product_variant_id`, nombre, talle, color, `unit_price`, `quantity`. |
@@ -120,7 +120,7 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
   - **Frente** (`front_center`, `front_left_chest`, `front_right_chest`): 10 cm, 20×30 y 30×40. No se permite 40×50.
   - **Dorso** (`back_center`): todos los tamaños.
   - **Mangas** (`sleeve_left`, `sleeve_right`): solo 10 cm, hasta definir qué tamaños se consideran grandes (ver sección 6).
-- Varias estampas por prenda solo en remeras y buzos (`allows_multiple_prints`). Gorra: una estampa como máximo (propuesta). Cubrecalzado: ninguna.
+- Varias estampas por prenda en todos los personalizables (`allows_multiple_prints`). Cubrecalzado: ninguna.
 - Imagen: `image/png` con canal alfa, es decir, fondo transparente. Resolución mínima por lado (propuesta): `cm ÷ 2,54 × 150` px según el tamaño elegido. Ejemplos: 10 cm → 591 px; 40×50 → 2362 × 2953 px.
 - Tamaño máximo de archivo: 10 MB (propuesta).
 - Endpoint `POST /diseños/imagenes`: guarda el archivo en R2 (driver S3) y crea un registro en `design_images` con `expires_at = ahora + 24 h`. Al crear el pedido, `expires_at` pasa a nulo. Un job programado borra las imágenes vencidas sin pedido.
@@ -145,7 +145,7 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 
 **Especificación técnica:**
 - Servicio `PricingService` con `quote(array $items, ?array $shipping = null): array`. Devuelve `subtotal`, `shipping_cost`, `total` e `items` con `unit_price` y `line_total`.
-- Precio unitario = `product_types.base_price` + suma de `print_sizes.surcharge` de cada estampa. Reutiliza `PrintValidator`.
+- Precio unitario = `product_types.base_price` + recargo de estampas. Si `print_flat_surcharge` no es null (gorras), suma ese valor una vez; si no, suma `print_sizes.surcharge` de cada estampa. Reutiliza `PrintValidator`.
 - Subtotal = suma de `precio unitario × cantidad` de cada ítem.
 - Envío gratis si el subtotal ≥ `settings.shipping_free_from` (seeder: 50.000). Si no, exige `shipping.postal_code` y `shipping.method`, y llama a `ShippingPricer::price`.
 - Contrato `ShippingPricer` con binding `UnavailableShippingPricer` hasta B5.
@@ -426,17 +426,17 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 
 | Pendiente | Afecta | Mientras tanto |
 |---|---|---|
-| Precio base de gorras | B2 | Valor provisorio en el seeder |
+| Precio base de gorras | B2 | ✅ Trucker $8.000/$15.000; gabardina $17.000/$21.000 (`print_flat_surcharge`) |
 | Credenciales de Correo Argentino | B5 | Proveedor de prueba |
-| Peso y medidas por prenda | B5, F3 | `provisional_garment_width_cm` por tipo en `config/configurador.php` |
+| Peso y medidas por prenda | B5, F3 | ✅ Gorras 15 g 10×10; remeras 30 g 15×20; buzos 90 g 30×20 |
 | Credenciales de Mercado Pago | B6 | Código listo; falta cargar token/secret reales |
 | Colores de estado | F1 | Valores provisorios de CLAUDE.md |
 | Colores de variantes de prenda | B2, F2 | Lista editable |
-| Qué tamaños son "grandes" en mangas | B3 | Solo 10 cm en mangas |
+| Tamaño máx. en mangas | B3 | ✅ `35x10` (manga only) + `10cm` |
 | Hosting y presupuesto | Despliegue | Desarrollo local |
 | Documento (DNI) del destinatario | B5, F5 | Confirmar si lo exige Correo Argentino |
 | Stock agotado antes de aprobar el pago | B6 | ✅ `needs_review` + `OrderNeedsReview` a `ORDER_ALERT_EMAIL` |
-| Límite de estampas por prenda | B3 | Sin límite numérico, solo remeras y buzos |
+| Límite de estampas por prenda | B3 | ✅ Sin límite en ninguna prenda personalizable |
 | Resolución mínima de la imagen | B3 | 150 dpi (propuesta) |
 
 ---

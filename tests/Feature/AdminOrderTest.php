@@ -3,15 +3,20 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Enums\PrintZone;
 use App\Mail\OrderStatusChanged;
+use App\Models\DesignImage;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderItemPrint;
+use App\Models\PrintSize;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -66,6 +71,40 @@ class AdminOrderTest extends TestCase
                 ->where('order.status', 'paid')
                 ->where('order.allowedTransitions.0.status', 'in_production')
                 ->has('order.items', 1));
+    }
+
+    public function test_detalle_incluye_la_url_de_la_estampa(): void
+    {
+        Storage::fake('s3');
+
+        $order = $this->makeOrder(OrderStatus::Paid);
+        $item = $order->items()->firstOrFail();
+        $size = PrintSize::query()->where('code', '10cm')->firstOrFail();
+        $image = DesignImage::query()->create([
+            'path' => 'design-images/estampa.png',
+            'width_px' => 591,
+            'height_px' => 591,
+            'expires_at' => null,
+        ]);
+
+        OrderItemPrint::query()->create([
+            'order_item_id' => $item->id,
+            'print_size_id' => $size->id,
+            'design_image_id' => $image->id,
+            'zone' => PrintZone::FrontCenter,
+            'side' => PrintZone::FrontCenter->side(),
+            'placement' => null,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get("/admin/pedidos/{$order->id}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('order.items.0.prints.0.url', $image->url())
+                ->where('order.items.0.prints.0.widthPx', 591)
+                ->where('order.items.0.prints.0.heightPx', 591)
+                ->where('order.items.0.prints.0.designImageId', $image->id)
+                ->where('order.items.0.prints.0.zone', 'front_center'));
     }
 
     public function test_cambio_de_estado_valido_encola_mail(): void

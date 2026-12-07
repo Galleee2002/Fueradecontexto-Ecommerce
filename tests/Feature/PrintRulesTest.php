@@ -64,19 +64,18 @@ class PrintRulesTest extends TestCase
         );
     }
 
-    public function test_gorra_acepta_una_estampa_y_rechaza_dos(): void
+    public function test_gorra_acepta_varias_estampas_en_zonas_distintas(): void
     {
-        $una = $this->validar('gorra', [
-            $this->estampa($this->imagenPara('10cm'), 'front_center', '10cm'),
-        ]);
-        $this->assertTrue($una->passes(), $una->errors()->toJson());
-
-        $dos = $this->validar('gorra', [
+        $dos = $this->validar('gorra_trucker', [
             $this->estampa($this->imagenPara('10cm'), 'front_center', '10cm'),
             $this->estampa($this->imagenPara('10cm'), 'back_center', '10cm'),
         ]);
-        $this->assertTrue($dos->fails());
-        $this->assertSame('Esta prenda admite una sola estampa.', $dos->errors()->first('prints'));
+        $this->assertTrue($dos->passes(), $dos->errors()->toJson());
+
+        $gabardina = $this->validar('gorra_gabardina', [
+            $this->estampa($this->imagenPara('10cm'), 'front_center', '10cm'),
+        ]);
+        $this->assertTrue($gabardina->passes(), $gabardina->errors()->toJson());
     }
 
     public function test_cubrecalzado_rechaza_cualquier_estampa(): void
@@ -111,7 +110,7 @@ class PrintRulesTest extends TestCase
         $this->assertTrue($frente->passes(), $frente->errors()->toJson());
     }
 
-    public function test_manga_solo_acepta_10cm(): void
+    public function test_manga_acepta_10cm_y_35x10_y_rechaza_20x30(): void
     {
         $grande = $this->validar('buzo_redondo', [
             $this->estampa($this->imagenPara('20x30'), 'sleeve_right', '20x30'),
@@ -126,6 +125,20 @@ class PrintRulesTest extends TestCase
             $this->estampa($this->imagenPara('10cm'), 'sleeve_right', '10cm'),
         ]);
         $this->assertTrue($chica->passes(), $chica->errors()->toJson());
+
+        $mangaLarga = $this->validar('remera', [
+            $this->estampa($this->imagenPara('35x10'), 'sleeve_left', '35x10'),
+        ]);
+        $this->assertTrue($mangaLarga->passes(), $mangaLarga->errors()->toJson());
+
+        $frente35 = $this->validar('remera', [
+            $this->estampa($this->imagenPara('35x10'), 'front_center', '35x10'),
+        ]);
+        $this->assertTrue($frente35->fails());
+        $this->assertSame(
+            'Ese tamaño de estampa no está permitido en esa ubicación.',
+            $frente35->errors()->first('prints.0.print_size_code'),
+        );
     }
 
     public function test_placement_vacio_es_nulo_y_rechaza_largo_o_simbolos(): void

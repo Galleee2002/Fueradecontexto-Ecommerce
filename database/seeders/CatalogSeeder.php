@@ -18,17 +18,28 @@ class CatalogSeeder extends Seeder
 
     public function run(): void
     {
-        // Tipos: [code, nombre, precio base, personalizable, varias estampas, talles]
+        // Migrar el tipo legacy `gorra` al trucker (precios y código nuevos).
+        ProductType::where('code', 'gorra')->update([
+            'code' => 'gorra_trucker',
+            'name' => 'Gorra trucker',
+        ]);
+
+        Product::query()
+            ->whereHas('productType', fn ($q) => $q->where('code', 'gorra_trucker'))
+            ->where('name', 'Gorra')
+            ->update(['name' => 'Gorra trucker']);
+
+        // Tipos: code, nombre, base, personalizable, varias estampas, talles, peso g, ancho cm, alto cm, recargo fijo estampa|null
         $tipos = [
-            ['remera', 'Remera', 20000, true, true, self::TALLES],
-            ['buzo_redondo', 'Buzo cuello redondo', 32000, true, true, self::TALLES],
-            ['buzo_capucha', 'Buzo con capucha', 35000, true, true, self::TALLES],
-            // PROVISORIO: el precio base de la gorra está sin definir.
-            ['gorra', 'Gorra', 20000, true, false, ['Única']],
-            ['cubrecalzado', 'Cubrecalzado', 20000, false, false, ['Única']],
+            ['remera', 'Remera', 20000, true, true, self::TALLES, 30, 15, 20, null],
+            ['buzo_redondo', 'Buzo cuello redondo', 32000, true, true, self::TALLES, 90, 30, 20, null],
+            ['buzo_capucha', 'Buzo con capucha', 35000, true, true, self::TALLES, 90, 30, 20, null],
+            ['gorra_trucker', 'Gorra trucker', 8000, true, true, ['Única'], 15, 10, 10, 7000],
+            ['gorra_gabardina', 'Gorra gabardina', 17000, true, true, ['Única'], 15, 10, 10, 4000],
+            ['cubrecalzado', 'Cubrecalzado', 20000, false, false, ['Única'], null, null, null, null],
         ];
 
-        foreach ($tipos as [$code, $name, $price, $customizable, $multiple, $talles]) {
+        foreach ($tipos as [$code, $name, $price, $customizable, $multiple, $talles, $weight, $width, $height, $flat]) {
             $tipo = ProductType::updateOrCreate(
                 ['code' => $code],
                 [
@@ -36,12 +47,18 @@ class CatalogSeeder extends Seeder
                     'base_price' => $price,
                     'customizable' => $customizable,
                     'allows_multiple_prints' => $multiple,
+                    'print_flat_surcharge' => $flat,
                 ],
             );
 
-            $producto = Product::firstOrCreate(
+            $producto = Product::updateOrCreate(
                 ['product_type_id' => $tipo->id, 'name' => $name],
-                ['active' => true],
+                [
+                    'active' => true,
+                    'weight_grams' => $weight,
+                    'width_cm' => $width,
+                    'height_cm' => $height,
+                ],
             );
 
             foreach ($talles as $talle) {
@@ -54,13 +71,13 @@ class CatalogSeeder extends Seeder
             }
         }
 
-        // Tamaños: [code, recargo, frente, dorso, manga, ancho cm, alto cm]
-        // Mangas solo 10cm: provisorio hasta definir qué es "grande".
+        // Tamaños: code, recargo, frente, dorso, manga, ancho cm, alto cm
         $tamanios = [
             ['10cm', 3000, true, true, true, 10, 10],
             ['20x30', 6000, true, true, false, 20, 30],
             ['30x40', 9000, true, true, false, 30, 40],
             ['40x50', 12000, false, true, false, 40, 50],
+            ['35x10', 3000, false, false, true, 10, 35],
         ];
 
         foreach ($tamanios as [$code, $surcharge, $front, $back, $sleeve, $widthCm, $heightCm]) {
