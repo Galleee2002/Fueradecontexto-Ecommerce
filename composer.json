@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.3",
         "inertiajs/inertia-laravel": "^3.8",
+        "laravel-lang/common": "^6.9",
         "laravel/framework": "^13.45",
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.35",

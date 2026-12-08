@@ -1,8 +1,9 @@
+import AdminLayout from '../../../layouts/AdminLayout';
 import type { AdminProductsIndexProps } from '../../../types/admin';
 
 export default function AdminProductsIndex({ products, perPage }: AdminProductsIndexProps) {
     return (
-        <main>
+        <AdminLayout>
             <h1>Productos</h1>
             <p>Por página: {perPage}</p>
             <ul>
@@ -13,6 +14,6 @@ export default function AdminProductsIndex({ products, perPage }: AdminProductsI
                     </li>
                 ))}
             </ul>
-        </main>
+        </AdminLayout>
     );
 }

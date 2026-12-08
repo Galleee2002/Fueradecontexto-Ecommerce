@@ -13,6 +13,7 @@ E-commerce de prendas personalizadas con estampas de la marca "Fuera de contexto
 
 * Backend: Laravel, con Eloquent como ORM. Arquitectura: Inertia.js con React en un solo proyecto.
 * Frontend: React + TypeScript.
+* Gestor de paquetes: pnpm (no npm). Instalar con `pnpm install`, compilar con `pnpm build`, desarrollo con `pnpm dev`.
 * Validaciones: Zod. Estado del configurador y carrito: Zustand. Formularios (checkout y ABM): React Hook Form con zodResolver.
 * Base de datos: Neon (PostgreSQL).
 * Storage de imágenes subidas por clientes: Cloudflare R2 (driver S3 de Laravel), mientras se mantenga la capa gratuita.
