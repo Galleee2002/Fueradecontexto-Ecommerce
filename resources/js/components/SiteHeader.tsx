@@ -1,32 +1,20 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { ShoppingBag, User } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import type { SharedProps } from '../types';
 
 type HeaderTone = 'ink' | 'paper';
 
 export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?: boolean }) {
     const onInk = tone === 'ink';
-    const pageUrl = usePage().url;
-    const initialQuery = new URLSearchParams(pageUrl.split('?')[1] ?? '').get('q') ?? '';
-    const [searchOpen, setSearchOpen] = useState(initialQuery !== '');
-    const [term, setTerm] = useState(initialQuery);
+    const { auth } = usePage<SharedProps>().props;
     const [cartOpen, setCartOpen] = useState(false);
-    const searchId = useId();
     const cartId = useId();
-    const inputRef = useRef<HTMLInputElement>(null);
-    const skipFocus = useRef(true);
     const cartCount = 0;
     const [scrolled, setScrolled] = useState(false);
-
-    useEffect(() => {
-        if (skipFocus.current) {
-            skipFocus.current = false;
-            return;
-        }
-
-        if (searchOpen) {
-            inputRef.current?.focus();
-        }
-    }, [searchOpen]);
+    const isAdmin = auth.user?.is_admin === true;
+    const adminHref = isAdmin ? '/admin' : '/admin/login';
+    const adminLabel = isAdmin ? 'Panel de administración' : 'Ingresar como administrador';
 
     useEffect(() => {
         if (!onInk) {
@@ -43,21 +31,8 @@ export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?:
         return () => window.removeEventListener('scroll', syncScroll);
     }, [onInk]);
 
-    function toggleSearch() {
-        setCartOpen(false);
-        setSearchOpen((open) => !open);
-    }
-
     function toggleCart() {
-        setSearchOpen(false);
         setCartOpen((open) => !open);
-    }
-
-    function submitSearch(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const q = term.trim();
-
-        router.get('/catalogo', q === '' ? {} : { q });
     }
 
     const inkGlass =
@@ -67,10 +42,11 @@ export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?:
             ? inkGlass
             : 'border-transparent bg-ink text-paper shadow-[inset_0_1px_0_rgba(255,255,255,0)]'
         : 'border-ink/10 bg-paper/90 text-ink supports-[backdrop-filter]:bg-transparent supports-[backdrop-filter]:bg-[linear-gradient(180deg,rgba(237,237,237,0.72),rgba(237,237,237,0.46))]';
-    const chip = onInk ? 'border-white/15 bg-white/10' : 'border-ink/15 bg-ink/5';
     const panel = onInk
         ? 'border-white/15 bg-ink/80 text-paper supports-[backdrop-filter]:bg-ink/45'
         : 'border-ink/10 bg-paper/90 text-ink supports-[backdrop-filter]:bg-paper/60';
+    const iconControl =
+        'relative grid size-9 place-items-center after:pointer-events-none after:absolute after:-bottom-0.5 after:left-1/2 after:h-0.5 after:w-0 after:-translate-x-1/2 after:rounded-full after:bg-accent after:transition-[width] after:duration-150 after:ease-in-out after:content-[""] hover:after:w-5 focus-visible:after:w-5 motion-reduce:after:transition-none';
 
     return (
         <header
@@ -85,7 +61,6 @@ export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?:
             }
             onKeyDown={(event) => {
                 if (event.key === 'Escape') {
-                    setSearchOpen(false);
                     setCartOpen(false);
                 }
             }}
@@ -106,31 +81,32 @@ export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?:
                 <Link href="/" className="text-sm font-bold tracking-tight uppercase md:text-base">
                     Fuera de contexto
                 </Link>
-                <div className="relative flex items-center justify-end gap-2 justify-self-end sm:gap-4">
-                    <button
-                        type="button"
-                        aria-expanded={searchOpen}
-                        aria-controls={searchId}
-                        onClick={toggleSearch}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] ${chip}`}
+                <div className="relative flex items-center justify-end gap-4 justify-self-end">
+                    <Link
+                        href={adminHref}
+                        aria-label={adminLabel}
+                        className={iconControl}
                     >
-                        <span aria-hidden="true" className={`size-3.5 rounded-full border ${chip}`} />
-                        <span className="hidden sm:inline">Buscar</span>
-                    </button>
+                        <User aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                    </Link>
                     <button
                         type="button"
                         aria-expanded={cartOpen}
                         aria-controls={cartId}
                         aria-label={`Carrito, ${cartCount} productos`}
                         onClick={toggleCart}
-                        className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em]"
+                        className={iconControl}
                     >
-                        <span className="hidden sm:inline">Carrito</span>
-                        <span
-                            aria-hidden="true"
-                            className={`grid size-5 place-items-center rounded-full border text-[10px] ${chip}`}
-                        >
-                            {cartCount}
+                        <span className="relative">
+                            <ShoppingBag aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                            {cartCount > 0 ? (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute -top-2 -right-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[11px] font-medium leading-none text-paper"
+                                >
+                                    {cartCount}
+                                </span>
+                            ) : null}
                         </span>
                     </button>
                     {cartOpen ? (
@@ -148,30 +124,6 @@ export function SiteHeader({ tone, sticky = true }: { tone: HeaderTone; sticky?:
                     ) : null}
                 </div>
             </div>
-            {searchOpen ? (
-                <form id={searchId} onSubmit={submitSearch} className="relative z-10 px-4 pb-3 md:px-10">
-                    <label htmlFor={`${searchId}-input`} className="sr-only">
-                        Buscar una prenda
-                    </label>
-                    <div className="flex gap-2">
-                        <input
-                            id={`${searchId}-input`}
-                            ref={inputRef}
-                            type="search"
-                            value={term}
-                            onChange={(event) => setTerm(event.target.value)}
-                            placeholder="Buscar una prenda"
-                            className={`min-w-0 flex-1 rounded-full border bg-transparent px-4 py-2 text-sm outline-none placeholder:text-current/50 ${chip}`}
-                        />
-                        <button
-                            type="submit"
-                            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-paper"
-                        >
-                            Buscar
-                        </button>
-                    </div>
-                </form>
-            ) : null}
         </header>
     );
 }

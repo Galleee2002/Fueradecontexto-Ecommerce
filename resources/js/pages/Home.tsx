@@ -40,11 +40,10 @@ export default function Home() {
 
     return (
         <div className="min-h-screen bg-paper font-sans text-ink">
-            <div className="flex min-h-dvh flex-col bg-ink text-paper">
+            <div className="flex h-dvh flex-col bg-ink text-paper">
             <SiteHeader tone="ink" />
-            <section className="flex flex-1 flex-col bg-ink text-paper">
-                <div className="grid flex-1 grid-rows-[auto_minmax(11rem,1fr)] md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:grid-rows-1 md:items-stretch">
-                    <div className="@container relative z-10 flex flex-col justify-center px-4 pt-5 pb-3 md:px-10 md:py-8">
+            <section className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-ink text-paper md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:grid-rows-[minmax(0,1fr)_auto]">
+                    <div className="@container relative z-10 flex flex-col justify-center px-4 py-6 md:col-start-1 md:row-start-1 md:justify-start md:px-10 md:pt-8 md:pb-6">
                         <p className="text-[clamp(0.75rem,2cqw,1.05rem)] font-semibold tracking-[0.16em] text-accent uppercase">
                             Tu idea, tu prenda.
                         </p>
@@ -69,21 +68,20 @@ export default function Home() {
                             </a>
                         </div>
                     </div>
-                    <div className="relative h-full min-h-[11rem]">
+                    <div className="relative min-h-48 md:col-start-2 md:row-start-1 md:min-h-0">
                         <img
                             src="/img/Coleccio%CC%81n%20streetwear%20en%20estudio%20oscuro.png"
                             alt="Remeras, buzos y gorras en estudio oscuro"
                             width={1536}
                             height={1024}
-                            className="absolute inset-0 h-full w-full object-cover object-center md:object-contain"
+                            className="absolute inset-0 h-full w-full object-contain object-top"
                         />
                         <div
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-ink to-transparent md:inset-y-0 md:left-0 md:h-auto md:w-2/5 md:bg-gradient-to-r"
                         />
                     </div>
-                </div>
-                <ul id="envios" className="grid grid-cols-1 border-t border-paper/20 sm:grid-cols-4">
+                <ul id="envios" className="grid grid-cols-1 border-t border-paper/20 sm:grid-cols-4 md:col-span-2">
                     {benefits.map((benefit, index) => (
                         <li
                             key={benefit.title}
