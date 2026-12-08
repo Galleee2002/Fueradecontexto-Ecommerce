@@ -13,6 +13,7 @@ export type CatalogType = {
 
 export type CatalogIndexProps = {
     types: CatalogType[];
+    query: string;
 };
 
 export type CatalogProductDetail = {

@@ -112,6 +112,39 @@ class CatalogPagesTest extends TestCase
                 ->where('types.5.products', []));
     }
 
+    public function test_index_filtra_productos_por_nombre(): void
+    {
+        $this->get('/catalogo?q=gorra')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('query', 'gorra')
+                ->where('types.0.products', [])
+                ->has('types.3.products', 1)
+                ->where('types.3.products.0.name', 'Gorra trucker')
+                ->has('types.4.products', 1)
+                ->where('types.4.products.0.name', 'Gorra gabardina')
+                ->where('types.5.products', []));
+    }
+
+    public function test_index_busqueda_vacia_no_filtra(): void
+    {
+        $this->get('/catalogo?q=')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('query', '')
+                ->has('types.0.products', 1));
+    }
+
+    public function test_index_escapa_comodines_de_la_busqueda(): void
+    {
+        $this->get('/catalogo?q='.urlencode('%'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('query', '%')
+                ->where('types.0.products', [])
+                ->where('types.3.products', []));
+    }
+
     public function test_from_price_sigue_el_base_price_del_tipo(): void
     {
         ProductType::where('code', 'buzo_capucha')->update(['base_price' => 40000]);

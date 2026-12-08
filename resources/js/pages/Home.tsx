@@ -74,8 +74,9 @@ export default function Home() {
 
     return (
         <div className="min-h-screen bg-paper font-sans text-ink">
-            <section className="bg-ink text-paper">
-                <p className="px-4 py-2 text-center font-mono text-[11px] font-medium tracking-[0.14em] uppercase">
+            <div className="flex min-h-dvh flex-col bg-ink text-paper">
+            <div className="sticky top-0 z-30">
+                <p className="flex h-8 items-center justify-center bg-ink px-4 text-center font-mono text-[11px] font-medium tracking-[0.14em] text-paper uppercase">
                     Envío gratis desde {envioGratis}
                     <span aria-hidden="true"> · </span>
                     <span className="sr-only">. </span>
@@ -84,34 +85,50 @@ export default function Home() {
                     <span className="sr-only">. </span>
                     Sin compra mínima
                 </p>
-                <SiteHeader tone="ink" />
-                <div className="px-4 pt-8 pb-8 md:px-10 md:pt-12 md:pb-10">
-                    <h1 className="text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.88] font-bold tracking-tight uppercase">
-                        Fuera
-                        <br />
-                        de contexto
-                    </h1>
-                    <p className="mt-4 max-w-md text-base md:mt-5 md:text-lg">Prendas con tu estampa.</p>
-                    <div className="mt-6 flex flex-wrap gap-3">
-                        <Link
-                            href="/catalogo"
-                            className="rounded-full bg-accent px-6 py-3 text-sm font-medium text-paper"
-                        >
-                            Ver catálogo
-                        </Link>
-                        <a
-                            href="#envios"
-                            className="rounded-full border border-accent px-6 py-3 text-sm font-medium text-accent"
-                        >
-                            Envíos
-                        </a>
+                <SiteHeader tone="ink" sticky={false} />
+            </div>
+            <section className="flex flex-1 flex-col bg-ink text-paper">
+                <div className="grid flex-1 grid-rows-[auto_minmax(11rem,1fr)] md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:grid-rows-1 md:items-stretch">
+                    <div className="flex flex-col justify-center px-4 pt-5 pb-3 md:px-10 md:py-8">
+                        <h1 className="text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.88] font-bold tracking-tight uppercase">
+                            <span className="block">Fuera de</span>
+                            <span className="block">contexto</span>
+                        </h1>
+                        <p className="mt-3 max-w-md text-base md:mt-4 md:text-lg">Prendas con tu estampa.</p>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <Link
+                                href="/catalogo"
+                                className="rounded-full bg-accent px-6 py-3 text-sm font-medium text-paper"
+                            >
+                                Ver catálogo
+                            </Link>
+                            <a
+                                href="#envios"
+                                className="rounded-full border border-accent px-6 py-3 text-sm font-medium text-accent"
+                            >
+                                Envíos
+                            </a>
+                        </div>
+                    </div>
+                    <div className="relative h-full min-h-[11rem]">
+                        <img
+                            src="/img/Tri%CC%81o%20de%20sudaderas%20premium%20sobre%20fondo%20oscuro.png"
+                            alt="Tres buzos con capucha en negro, gris y beige"
+                            width={1536}
+                            height={1024}
+                            className="absolute inset-0 h-full w-full object-cover object-[center_42%] md:object-[68%_center]"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-ink to-transparent md:inset-y-0 md:left-0 md:h-auto md:w-2/5 md:bg-gradient-to-r"
+                        />
                     </div>
                 </div>
                 <ul id="envios" className="grid grid-cols-1 border-t border-paper/20 sm:grid-cols-4">
                     {benefits.map((benefit, index) => (
                         <li
                             key={benefit.title}
-                            className="relative flex items-center gap-3 border-paper/20 px-4 py-5 md:px-8 md:py-6 [&:not(:last-child)]:border-b sm:[&:not(:last-child)]:border-r sm:[&:not(:last-child)]:border-b-0"
+                            className="relative flex items-center gap-3 border-paper/20 px-4 py-3.5 md:px-8 md:py-4 [&:not(:last-child)]:border-b sm:[&:not(:last-child)]:border-r sm:[&:not(:last-child)]:border-b-0"
                         >
                             <BenefitIcon name={benefit.icon} />
                             <div className="min-w-0 flex-1">
@@ -128,8 +145,9 @@ export default function Home() {
                     ))}
                 </ul>
             </section>
+            </div>
 
-            <section className="px-4 py-14 md:px-10 md:py-20">
+            <section className="bg-paper px-4 py-14 text-ink md:px-10 md:py-20">
                 <h2 className="text-3xl font-bold tracking-tight">Prendas</h2>
                 <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {garments.map((garment) => (

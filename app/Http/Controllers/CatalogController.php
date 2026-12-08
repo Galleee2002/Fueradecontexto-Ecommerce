@@ -4,15 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductType;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CatalogController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $raw = $request->query('q', '');
+        $term = is_string($raw) ? mb_substr(trim($raw), 0, 80) : '';
+
         $types = ProductType::query()
-            ->with(['products' => fn ($query) => $query->active()->orderBy('name')])
+            ->with(['products' => function ($query) use ($term) {
+                $query->active()->orderBy('name');
+
+                if ($term !== '') {
+                    $like = '%'.addcslashes(mb_strtolower($term, 'UTF-8'), '%_\\').'%';
+                    $query->whereRaw('lower(name) like ? escape ?', [$like, '\\']);
+                }
+            }])
             ->orderBy('id')
             ->get()
             ->map(fn (ProductType $type) => [
@@ -30,6 +41,7 @@ class CatalogController extends Controller
 
         return Inertia::render('Catalog/Index', [
             'types' => $types,
+            'query' => $term,
         ]);
     }
 
