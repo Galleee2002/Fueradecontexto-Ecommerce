@@ -1,35 +1,6 @@
-type Transition = {
-    status: string;
-    label: string;
-};
+import type { AdminOrdersShowProps } from '../../../types/admin';
 
-type OrderShow = {
-    id: number;
-    publicToken: string;
-    status: string;
-    statusLabel: string;
-    total: number;
-    email: string;
-    firstName: string;
-    lastName: string;
-    needsReview: boolean;
-    internalNote: string | null;
-    allowedTransitions: Transition[];
-    items: {
-        id: number;
-        name: string;
-        size: string;
-        color: string;
-        unitPrice: number;
-        quantity: number;
-    }[];
-};
-
-type Props = {
-    order: OrderShow;
-};
-
-export default function AdminOrdersShow({ order }: Props) {
+export default function AdminOrdersShow({ order }: AdminOrdersShowProps) {
     return (
         <main>
             <h1>Pedido {order.publicToken}</h1>

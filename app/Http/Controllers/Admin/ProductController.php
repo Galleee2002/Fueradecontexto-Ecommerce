@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\ProductType;
+use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -50,6 +51,7 @@ class ProductController extends Controller
             'product' => null,
             'variants' => [],
             'productTypes' => $this->productTypesPayload(),
+            'sizes' => ProductVariant::SIZES,
         ]);
     }
 
@@ -84,6 +86,7 @@ class ProductController extends Controller
                 'stock' => $variant->stock,
             ])->values()->all(),
             'productTypes' => $this->productTypesPayload(),
+            'sizes' => ProductVariant::SIZES,
         ]);
     }
 

@@ -26,6 +26,7 @@ type Props = {
     product: ProductPayload;
     variants: VariantRow[];
     productTypes: ProductTypeOption[];
+    sizes: string[];
 };
 
 export default function AdminProductsForm({ product, variants, productTypes }: Props) {

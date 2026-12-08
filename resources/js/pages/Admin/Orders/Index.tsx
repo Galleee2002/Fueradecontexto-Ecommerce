@@ -1,23 +1,6 @@
-type OrderRow = {
-    id: number;
-    publicToken: string;
-    status: string;
-    statusLabel: string;
-    customerName: string;
-    email: string;
-    total: number;
-    createdAt: string | null;
-    needsReview: boolean;
-};
+import type { AdminOrdersIndexProps } from '../../../types/admin';
 
-type Props = {
-    orders: {
-        data: OrderRow[];
-    };
-    perPage: number;
-};
-
-export default function AdminOrdersIndex({ orders }: Props) {
+export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
     return (
         <main>
             <h1>Pedidos</h1>

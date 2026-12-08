@@ -38,4 +38,8 @@ export type SharedProps = {
     printZones: PrintZoneOption[];
     printSizes: PrintSizeOption[];
     shippingFreeFrom: number;
+    flash: {
+        success: string | null;
+        desactivado: string | null;
+    };
 };

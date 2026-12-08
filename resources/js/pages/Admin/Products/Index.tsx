@@ -1,21 +1,6 @@
-type ProductRow = {
-    id: number;
-    name: string;
-    typeName: string;
-    active: boolean;
-    stockTotal: number;
-};
+import type { AdminProductsIndexProps } from '../../../types/admin';
 
-type PaginatedProducts = {
-    data: ProductRow[];
-};
-
-type Props = {
-    products: PaginatedProducts;
-    perPage: number;
-};
-
-export default function AdminProductsIndex({ products, perPage }: Props) {
+export default function AdminProductsIndex({ products, perPage }: AdminProductsIndexProps) {
     return (
         <main>
             <h1>Productos</h1>
