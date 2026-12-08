@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { ArrowRight, Clock, CreditCard, Shirt, Truck, type LucideIcon } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
 import { formatPesos } from '../lib/money';
@@ -13,52 +14,17 @@ const garments = [
 
 type BenefitIconName = 'truck' | 'card' | 'clock' | 'shirt';
 
-function BenefitIcon({ name }: { name: BenefitIconName }) {
-    const props = {
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1.6,
-        strokeLinecap: 'round' as const,
-        strokeLinejoin: 'round' as const,
-        className: 'size-6 shrink-0',
-        'aria-hidden': true as const,
-    };
+const benefitIcons = {
+    truck: Truck,
+    card: CreditCard,
+    clock: Clock,
+    shirt: Shirt,
+} as const satisfies Record<BenefitIconName, LucideIcon>;
 
-    switch (name) {
-        case 'truck':
-            return (
-                <svg {...props}>
-                    <path d="M3 7h11v8H3zM14 10h4.2L21 13.2V15h-7" />
-                    <circle cx="7" cy="17.5" r="1.5" />
-                    <circle cx="17.5" cy="17.5" r="1.5" />
-                </svg>
-            );
-        case 'card':
-            return (
-                <svg {...props}>
-                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                    <path d="M3 10h18M7 15h4" />
-                </svg>
-            );
-        case 'clock':
-            return (
-                <svg {...props}>
-                    <circle cx="12" cy="12" r="8" />
-                    <path d="M12 8v4.5l3 2" />
-                </svg>
-            );
-        case 'shirt':
-            return (
-                <svg {...props}>
-                    <path d="M8 7.2 6 8.4 3.5 7.2 5 11l2-.8V20h10V10.2l2 .8 1.5-3.8-2.5 1.2L16 7.2a4 4 0 0 1-8 0Z" />
-                </svg>
-            );
-        default: {
-            const unreachable: never = name;
-            return unreachable;
-        }
-    }
+function BenefitIcon({ name }: { name: BenefitIconName }) {
+    const Icon = benefitIcons[name];
+
+    return <Icon className="size-6 shrink-0" strokeWidth={2} aria-hidden />;
 }
 
 export default function Home() {
@@ -75,48 +41,41 @@ export default function Home() {
     return (
         <div className="min-h-screen bg-paper font-sans text-ink">
             <div className="flex min-h-dvh flex-col bg-ink text-paper">
-            <div className="sticky top-0 z-30">
-                <p className="flex h-8 items-center justify-center bg-ink px-4 text-center font-mono text-[11px] font-medium tracking-[0.14em] text-paper uppercase">
-                    Envío gratis desde {envioGratis}
-                    <span aria-hidden="true"> · </span>
-                    <span className="sr-only">. </span>
-                    Entrega 4 a 7 días hábiles
-                    <span aria-hidden="true"> · </span>
-                    <span className="sr-only">. </span>
-                    Sin compra mínima
-                </p>
-                <SiteHeader tone="ink" sticky={false} />
-            </div>
+            <SiteHeader tone="ink" />
             <section className="flex flex-1 flex-col bg-ink text-paper">
                 <div className="grid flex-1 grid-rows-[auto_minmax(11rem,1fr)] md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:grid-rows-1 md:items-stretch">
-                    <div className="flex flex-col justify-center px-4 pt-5 pb-3 md:px-10 md:py-8">
-                        <h1 className="text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.88] font-bold tracking-tight uppercase">
-                            <span className="block">Fuera de</span>
-                            <span className="block">contexto</span>
+                    <div className="@container relative z-10 flex flex-col justify-center px-4 pt-5 pb-3 md:px-10 md:py-8">
+                        <p className="text-[clamp(0.75rem,2cqw,1.05rem)] font-semibold tracking-[0.16em] text-accent uppercase">
+                            Tu idea, tu prenda.
+                        </p>
+                        <h1 className="mt-3 flex flex-col gap-[0.28em] text-[clamp(1.2rem,6.2cqw,2.75rem)] leading-[0.95] font-extrabold tracking-tight uppercase md:text-[clamp(1.35rem,2.55vw,2rem)] lg:text-[clamp(1.9rem,3.05vw,4rem)] xl:text-[clamp(2.2rem,3.2vw,4.15rem)]">
+                            <span className="block text-paper whitespace-nowrap">Vos lo imaginás.</span>
+                            <span className="block text-accent whitespace-nowrap">Nosotros lo estampamos.</span>
                         </h1>
-                        <p className="mt-3 max-w-md text-base md:mt-4 md:text-lg">Prendas con tu estampa.</p>
+                        <p className="mt-3 w-full text-base md:mt-4 md:text-lg">Prendas personalizadas que convierten ideas en identidad: diseño cuidado, detalles reales y piezas hechas para destacar.</p>
                         <div className="mt-4 flex flex-wrap gap-3">
                             <Link
                                 href="/catalogo"
-                                className="rounded-full bg-accent px-6 py-3 text-sm font-medium text-paper"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-6 py-3 text-sm font-medium text-paper"
                             >
                                 Ver catálogo
+                                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                             </Link>
                             <a
                                 href="#envios"
                                 className="rounded-full border border-accent px-6 py-3 text-sm font-medium text-accent"
                             >
-                                Envíos
+                                Cómo personalizar
                             </a>
                         </div>
                     </div>
                     <div className="relative h-full min-h-[11rem]">
                         <img
-                            src="/img/Tri%CC%81o%20de%20sudaderas%20premium%20sobre%20fondo%20oscuro.png"
-                            alt="Tres buzos con capucha en negro, gris y beige"
+                            src="/img/Coleccio%CC%81n%20streetwear%20en%20estudio%20oscuro.png"
+                            alt="Remeras, buzos y gorras en estudio oscuro"
                             width={1536}
                             height={1024}
-                            className="absolute inset-0 h-full w-full object-cover object-[center_42%] md:object-[68%_center]"
+                            className="absolute inset-0 h-full w-full object-cover object-center md:object-contain"
                         />
                         <div
                             aria-hidden="true"
