@@ -10,7 +10,6 @@ use App\Mail\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Services\MercadoPago\FakeMercadoPagoGateway;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SettingsSeeder;
@@ -153,6 +152,65 @@ class MercadoPagoWebhookTest extends TestCase
         Mail::assertQueued(OrderStatusChanged::class, 1);
     }
 
+    public function test_variante_repetida_sin_stock_total_queda_paid_con_needs_review(): void
+    {
+        $order = $this->makeOrder(OrderStatus::PendingPayment, stock: 5, quantity: 3, total: 20000);
+        $first = $order->items->first();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_variant_id' => $first->product_variant_id,
+            'name' => $first->name,
+            'size' => $first->size,
+            'color' => $first->color,
+            'unit_price' => 0,
+            'quantity' => 3,
+        ]);
+
+        $this->gateway->payment = new MercadoPagoPayment(
+            id: 'pay-repeat',
+            status: 'approved',
+            transactionAmount: 20000,
+            externalReference: $order->public_token,
+        );
+
+        $this->postWebhook('pay-repeat')->assertOk();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Paid, $order->status);
+        $this->assertTrue($order->needs_review);
+        $this->assertSame(5, $first->variant->fresh()->stock);
+        Mail::assertQueued(OrderNeedsReview::class, 1);
+    }
+
+    public function test_variante_repetida_con_stock_descuenta_la_suma(): void
+    {
+        $order = $this->makeOrder(OrderStatus::PendingPayment, stock: 6, quantity: 3, total: 20000);
+        $first = $order->items->first();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_variant_id' => $first->product_variant_id,
+            'name' => $first->name,
+            'size' => $first->size,
+            'color' => $first->color,
+            'unit_price' => 0,
+            'quantity' => 3,
+        ]);
+
+        $this->gateway->payment = new MercadoPagoPayment(
+            id: 'pay-repeat-ok',
+            status: 'approved',
+            transactionAmount: 20000,
+            externalReference: $order->public_token,
+        );
+
+        $this->postWebhook('pay-repeat-ok')->assertOk();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Paid, $order->status);
+        $this->assertFalse($order->needs_review);
+        $this->assertSame(0, $first->variant->fresh()->stock);
+    }
+
     public function test_sin_webhook_secret_responde_503(): void
     {
         config(['services.mercadopago.webhook_secret' => '']);
@@ -202,7 +260,7 @@ class MercadoPagoWebhookTest extends TestCase
             'phone' => '1111111111',
             'shipping_method' => 'domicilio',
             'postal_code' => '1416',
-            'province' => 'CABA',
+            'province' => 'C',
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',

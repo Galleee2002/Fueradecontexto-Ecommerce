@@ -29,4 +29,9 @@ class ProductVariant extends Model
     {
         return $this->stock > 0;
     }
+
+    public function isReferencedByOrders(): bool
+    {
+        return OrderItem::query()->where('product_variant_id', $this->id)->exists();
+    }
 }

@@ -94,6 +94,32 @@ class BranchValidationTest extends TestCase
         $this->assertSame(0, $llamadas);
     }
 
+    public function test_la_provincia_elegida_llega_al_pricer(): void
+    {
+        $pricer = new class implements ShippingPricer
+        {
+            public ?ProvinciasCorreo $province = null;
+
+            public function quote(string $postalCode, array $items, ?ProvinciasCorreo $province = null): array
+            {
+                $this->province = $province;
+
+                return [
+                    new ShippingOption('sucursal', 1500, 4, 7, [new ShippingBranch('SUC-1', 'Sucursal Uno', 'Calle 1')]),
+                ];
+            }
+        };
+        $this->app->instance(ShippingPricer::class, $pricer);
+        $this->envioGratisDesde(1_000_000);
+
+        $payload = $this->payload('SUC-1');
+        $payload['shipping']['province'] = 'B';
+
+        $this->postJson('/checkout', $payload)->assertCreated();
+
+        $this->assertSame(ProvinciasCorreo::from('B'), $pricer->province);
+    }
+
     /**
      * @return array<string, mixed>
      */

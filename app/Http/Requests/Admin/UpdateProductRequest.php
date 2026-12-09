@@ -20,7 +20,7 @@ class UpdateProductRequest extends FormRequest
         return [
             'product_type_id' => ['required', 'integer', Rule::exists('product_types', 'id')],
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'active' => ['required', 'boolean'],
             'weight_grams' => ['nullable', 'integer', 'min:1'],
             'width_cm' => ['nullable', 'integer', 'min:1'],

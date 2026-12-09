@@ -123,6 +123,20 @@ class AdminProductTest extends TestCase
             ->assertSessionHasErrors('size');
     }
 
+    public function test_editar_con_descripcion_de_mas_de_5000_falla(): void
+    {
+        $product = Product::query()->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->put("/admin/productos/{$product->id}", [
+                'product_type_id' => $product->product_type_id,
+                'name' => $product->name,
+                'description' => str_repeat('a', 5001),
+                'active' => true,
+            ])
+            ->assertSessionHasErrors('description');
+    }
+
     public function test_per_page_fuera_de_rango_da_422(): void
     {
         $this->actingAs($this->admin)
@@ -232,7 +246,7 @@ class AdminProductTest extends TestCase
             'phone' => '1111111111',
             'shipping_method' => 'domicilio',
             'postal_code' => '1416',
-            'province' => 'CABA',
+            'province' => 'C',
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',

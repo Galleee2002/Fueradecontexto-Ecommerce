@@ -135,7 +135,7 @@ class OrderStatusTest extends TestCase
             'phone' => '1111111111',
             'shipping_method' => 'domicilio',
             'postal_code' => '1416',
-            'province' => 'CABA',
+            'province' => 'C',
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',

@@ -10,7 +10,6 @@ use App\Models\ProductType;
 use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,13 +17,7 @@ class ProductController extends Controller
 {
     public function index(Request $request): Response
     {
-        $perPage = $request->integer('per_page', 15);
-
-        if ($perPage < 10 || $perPage > 50) {
-            throw ValidationException::withMessages([
-                'per_page' => 'El valor de per_page debe estar entre 10 y 50.',
-            ]);
-        }
+        $perPage = $this->perPage($request);
 
         $products = Product::query()
             ->with('productType')

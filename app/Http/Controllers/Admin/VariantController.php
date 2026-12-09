@@ -10,8 +10,6 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class VariantController extends Controller
@@ -39,7 +37,7 @@ class VariantController extends Controller
 
     public function destroy(Product $product, ProductVariant $variant): RedirectResponse
     {
-        if ($this->variantIsReferencedByOrders($variant)) {
+        if ($variant->isReferencedByOrders()) {
             throw ValidationException::withMessages([
                 'variant' => 'La variante tiene pedidos asociados y no se puede borrar.',
             ]);
@@ -63,16 +61,5 @@ class VariantController extends Controller
         return redirect()
             ->route('admin.products.edit', $product)
             ->with('success', 'Stock actualizado.');
-    }
-
-    private function variantIsReferencedByOrders(ProductVariant $variant): bool
-    {
-        if (! Schema::hasTable('order_items')) {
-            return false;
-        }
-
-        return DB::table('order_items')
-            ->where('product_variant_id', $variant->id)
-            ->exists();
     }
 }

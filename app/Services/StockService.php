@@ -29,27 +29,28 @@ class StockService
     {
         $order->loadMissing('items');
 
-        $variantIds = $order->items->pluck('product_variant_id')->unique()->values()->all();
+        // Una misma variante puede repetirse en varias líneas (p. ej. con estampas distintas).
+        $quantities = $order->items
+            ->groupBy('product_variant_id')
+            ->map(fn ($items) => (int) $items->sum('quantity'));
 
         $variants = ProductVariant::query()
-            ->whereIn('id', $variantIds)
+            ->whereIn('id', $quantities->keys()->all())
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
-        foreach ($order->items as $item) {
-            $variant = $variants->get($item->product_variant_id);
+        foreach ($quantities as $variantId => $quantity) {
+            $variant = $variants->get($variantId);
 
-            if ($variant === null || $variant->stock < $item->quantity) {
+            if ($variant === null || $variant->stock < $quantity) {
                 return false;
             }
         }
 
-        foreach ($order->items as $item) {
-            $variant = $variants->get($item->product_variant_id);
-            $variant->decrement('stock', $item->quantity);
-            $variants[$item->product_variant_id] = $variant->fresh();
+        foreach ($quantities as $variantId => $quantity) {
+            $variants->get($variantId)->decrement('stock', $quantity);
         }
 
         return true;

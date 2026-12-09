@@ -6,8 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class Product extends Model
@@ -75,23 +73,12 @@ class Product extends Model
     }
 
     /**
-     * True si alguna variante aparece en order_items (tabla de B6/B7).
-     * Sin esa tabla, el producto se puede borrar.
+     * True si alguna variante aparece en un pedido.
      */
     public function isReferencedByOrders(): bool
     {
-        if (! Schema::hasTable('order_items')) {
-            return false;
-        }
-
-        $variantIds = $this->variants()->pluck('id');
-
-        if ($variantIds->isEmpty()) {
-            return false;
-        }
-
-        return DB::table('order_items')
-            ->whereIn('product_variant_id', $variantIds)
+        return OrderItem::query()
+            ->whereIn('product_variant_id', $this->variants()->select('id'))
             ->exists();
     }
 }

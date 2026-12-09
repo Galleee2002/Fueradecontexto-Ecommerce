@@ -50,6 +50,13 @@ class AdminOrderTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_per_page_fuera_de_rango_da_422(): void
+    {
+        $this->actingAs($this->admin)
+            ->get('/admin/pedidos?per_page=51')
+            ->assertSessionHasErrors('per_page');
+    }
+
     public function test_listado_y_detalle_de_pedido(): void
     {
         $order = $this->makeOrder(OrderStatus::Paid);
@@ -191,7 +198,7 @@ class AdminOrderTest extends TestCase
             'phone' => '1111111111',
             'shipping_method' => 'domicilio',
             'postal_code' => '1416',
-            'province' => 'CABA',
+            'province' => 'C',
             'city' => 'CABA',
             'street' => 'Falsa',
             'street_number' => '123',

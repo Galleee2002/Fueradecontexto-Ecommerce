@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\MercadoPago\PaymentWebhookService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 use MercadoPago\Exceptions\InvalidWebhookSignatureException;
 use MercadoPago\Webhook\WebhookSignatureValidator;
 
@@ -37,7 +38,14 @@ class MercadoPagoWebhookController extends Controller
             if (str_contains(strtolower($type), 'payment')) {
                 try {
                     $payments->handlePaymentId($dataId);
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
+                    // Sin el mensaje ni la traza: pueden traer datos del pagador.
+                    Log::error('Webhook de Mercado Pago falló.', [
+                        'payment_id' => $dataId,
+                        'exception' => $e::class,
+                        'at' => basename($e->getFile()).':'.$e->getLine(),
+                    ]);
+
                     return response('Error al procesar el pago.', 500);
                 }
             }

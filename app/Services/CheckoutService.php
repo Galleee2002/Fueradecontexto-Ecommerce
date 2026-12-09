@@ -38,6 +38,7 @@ class CheckoutService
         $quote = $this->pricing->quote($items, [
             'postal_code' => $shippingInput['postal_code'],
             'method' => $shippingInput['method'],
+            'province' => $shippingInput['province'] ?? null,
             'branch_id' => $shippingInput['branch_id'] ?? null,
         ]);
 
