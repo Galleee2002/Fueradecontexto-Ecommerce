@@ -114,6 +114,17 @@ class ShipmentImporterTest extends TestCase
         $this->assertSame(6, $body['shipping']['length']);
     }
 
+    public function test_body_domicilio_con_piso(): void
+    {
+        $this->fakeApi();
+        $order = $this->pedido();
+        $order->forceFill(['floor' => '3'])->save();
+
+        app(ShipmentImporter::class)->import($order);
+
+        $this->assertSame('3', $this->enviado()->data()['shipping']['address']['floor']);
+    }
+
     public function test_body_sucursal(): void
     {
         $this->fakeApi();

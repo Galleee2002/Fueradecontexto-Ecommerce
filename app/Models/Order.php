@@ -25,6 +25,7 @@ class Order extends Model
         'street',
         'street_number',
         'apartment',
+        'floor',
         'notes',
         'branch_id',
         'branch_name',

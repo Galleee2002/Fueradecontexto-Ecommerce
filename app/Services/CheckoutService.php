@@ -38,6 +38,7 @@ class CheckoutService
         $quote = $this->pricing->quote($items, [
             'postal_code' => $shippingInput['postal_code'],
             'method' => $shippingInput['method'],
+            'branch_id' => $shippingInput['branch_id'] ?? null,
         ]);
 
         $order = $this->createPendingOrder($payload, $items, $quote);
@@ -124,6 +125,7 @@ class CheckoutService
                 'street' => $method === 'domicilio' ? ($shipping['street'] ?? null) : null,
                 'street_number' => $method === 'domicilio' ? ($shipping['street_number'] ?? null) : null,
                 'apartment' => $method === 'domicilio' ? ($shipping['apartment'] ?? null) : null,
+                'floor' => $method === 'domicilio' ? ($shipping['floor'] ?? null) : null,
                 'notes' => $method === 'domicilio' ? ($shipping['notes'] ?? null) : null,
                 'branch_id' => $method === 'sucursal' ? ($shipping['branch_id'] ?? null) : null,
                 'branch_name' => $method === 'sucursal' ? ($shipping['branch_name'] ?? null) : null,

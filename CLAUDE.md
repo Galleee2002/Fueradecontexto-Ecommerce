@@ -18,7 +18,7 @@ E-commerce de prendas personalizadas con estampas de la marca "Fuera de contexto
 * Base de datos: Neon (PostgreSQL).
 * Storage de imágenes subidas por clientes: Cloudflare R2 (driver S3 de Laravel), mientras se mantenga la capa gratuita.
 * Pagos: Mercado Pago, Checkout Pro (redirección). Pago total anticipado. Backend B6: `POST /checkout`, `POST /checkout/{public_token}/reintentar`, `POST /webhooks/mercadopago` (firma `x-signature` obligatoria), retornos `GET /checkout/aprobado|pendiente|error`. Sin `MERCADOPAGO_ACCESS_TOKEN` el checkout responde 503. Variables: `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `ORDER_ALERT_EMAIL` (aviso `needs_review`).
-* Envíos: API de Correo Argentino (B5 pendiente). Código postal de origen: 1416. Hasta B5: `SHIPPING_DRIVER=fake` usa tarifa fija (`SHIPPING_FAKE_PRICE`); `unavailable` falla si no hay envío gratis.
+* Envíos: API de Correo Argentino (B5 pendiente). Fuente de verdad de la API: `docs/apiMiCorreo.pdf`. Código postal de origen: 1416. Hasta B5: `SHIPPING_DRIVER=fake` usa tarifa fija (`SHIPPING_FAKE_PRICE`); `unavailable` falla si no hay envío gratis.
 * Hosting y presupuesto: sin definir (el dominio hoy está en Vercel).
 
 ## Alcance del MVP

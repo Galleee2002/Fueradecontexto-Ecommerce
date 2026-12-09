@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\ShippingPricer;
+use App\Data\ShippingOption;
 use App\Models\PrintSize;
 use App\Models\ProductType;
 use App\Models\ProductVariant;
@@ -24,7 +25,7 @@ class PricingService
 
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @param  array{postal_code?: string, method?: string, province?: string}|null  $shipping
+     * @param  array{postal_code?: string, method?: string, province?: string, branch_id?: string}|null  $shipping
      * @return array{
      *     subtotal: int,
      *     shipping_cost: int,
@@ -150,14 +151,33 @@ class PricingService
     }
 
     /**
+     * La sucursal elegida tiene que ser una de las cotizadas para el código postal.
+     */
+    private function assertBranchQuoted(ShippingOption $option, mixed $branchId): void
+    {
+        foreach ($option->branches as $branch) {
+            if ($branch->id === $branchId) {
+                return;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'shipping.branch_id' => 'Elegí una sucursal de la lista para tu código postal.',
+        ]);
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $items
-     * @param  array{postal_code?: string, method?: string, province?: string}|null  $shipping
+     * @param  array{postal_code?: string, method?: string, province?: string, branch_id?: string}|null  $shipping
      */
     private function resolveShippingCost(int $subtotal, array $items, ?array $shipping): int
     {
         $freeFrom = Setting::integer('shipping_free_from');
 
-        if ($subtotal >= $freeFrom) {
+        // En sucursal se cotiza siempre (aunque el envío sea gratis) para validar la sucursal elegida.
+        $esSucursal = ($shipping['method'] ?? null) === 'sucursal';
+
+        if ($subtotal >= $freeFrom && ! $esSucursal) {
             return 0;
         }
 
@@ -187,7 +207,11 @@ class PricingService
 
         foreach ($options as $option) {
             if ($option->method === $shipping['method']) {
-                return $option->price;
+                if ($esSucursal) {
+                    $this->assertBranchQuoted($option, $shipping['branch_id'] ?? null);
+                }
+
+                return $subtotal >= $freeFrom ? 0 : $option->price;
             }
         }
 

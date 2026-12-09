@@ -47,6 +47,7 @@ class ShipmentImporter
                 'streetName' => $order->street,
                 'streetNumber' => $order->street_number,
                 'apartment' => $order->apartment,
+                'floor' => $order->floor,
                 'city' => $order->city,
                 'provinceCode' => $order->province,
                 'postalCode' => $order->postal_code,

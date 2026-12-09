@@ -3,6 +3,7 @@
 namespace App\Services\Shipping;
 
 use App\Contracts\ShippingPricer;
+use App\Data\ShippingBranch;
 use App\Data\ShippingOption;
 use App\Support\ProvinciasCorreo;
 
@@ -21,7 +22,9 @@ class FakeShippingPricer implements ShippingPricer
 
         return [
             new ShippingOption('domicilio', $price, 4, 7),
-            new ShippingOption('sucursal', $price, 4, 7),
+            new ShippingOption('sucursal', $price, 4, 7, [
+                new ShippingBranch('S1', 'Sucursal Centro', 'Av. Falsa 123'),
+            ]),
         ];
     }
 }

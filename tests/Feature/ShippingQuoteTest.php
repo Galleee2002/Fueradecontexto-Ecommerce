@@ -110,7 +110,7 @@ class ShippingQuoteTest extends TestCase
             $options[0]->toArray(),
         );
         $this->assertSame('sucursal', $options[1]->method);
-        $this->assertSame([], $options[1]->branches);
+        $this->assertSame(['S1'], array_map(fn ($b) => $b->id, $options[1]->branches));
     }
 
     public function test_metodo_inexistente_da_422_en_shipping_method(): void

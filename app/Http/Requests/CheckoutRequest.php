@@ -46,6 +46,7 @@ class CheckoutRequest extends FormRequest
             'shipping.street' => ['nullable', 'string', 'max:120'],
             'shipping.street_number' => ['nullable', 'string', 'max:20'],
             'shipping.apartment' => ['nullable', 'string', 'max:40'],
+            'shipping.floor' => ['nullable', 'string', 'max:40'],
             'shipping.notes' => ['nullable', 'string', 'max:500'],
             'shipping.branch_id' => ['nullable', 'string', 'max:80'],
             'shipping.branch_name' => ['nullable', 'string', 'max:160'],

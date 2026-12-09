@@ -222,6 +222,27 @@ class CheckoutTest extends TestCase
         $this->assertNull(Order::query()->where('public_token', $response->json('public_token'))->value('province'));
     }
 
+    public function test_piso_se_guarda_en_domicilio_y_se_ignora_en_sucursal(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $payload = $this->payloadBase($variant);
+        $payload['shipping']['floor'] = '3';
+
+        $response = $this->postJson('/checkout', $payload)->assertCreated();
+        $this->assertSame('3', Order::query()->where('public_token', $response->json('public_token'))->value('floor'));
+
+        $payload['shipping'] = [
+            'postal_code' => '1416',
+            'method' => 'sucursal',
+            'branch_id' => 'S1',
+            'branch_name' => 'Sucursal Centro',
+            'floor' => '3',
+        ];
+
+        $response = $this->postJson('/checkout', $payload)->assertCreated();
+        $this->assertNull(Order::query()->where('public_token', $response->json('public_token'))->value('floor'));
+    }
+
     public function test_rechaza_imagen_ya_reclamada(): void
     {
         $variant = $this->variante('remera');
