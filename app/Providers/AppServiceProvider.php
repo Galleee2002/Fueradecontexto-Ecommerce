@@ -6,6 +6,7 @@ use App\Contracts\MercadoPagoGateway;
 use App\Contracts\ShippingPricer;
 use App\Services\MercadoPago\SdkMercadoPagoGateway;
 use App\Services\Shipping\FakeShippingPricer;
+use App\Services\Shipping\MiCorreoShippingPricer;
 use App\Services\Shipping\UnavailableShippingPricer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ShippingPricer::class, function () {
             return match (config('services.shipping.driver')) {
                 'fake' => new FakeShippingPricer,
+                'micorreo' => $this->app->make(MiCorreoShippingPricer::class),
                 default => new UnavailableShippingPricer,
             };
         });

@@ -44,6 +44,16 @@ return [
         'alert_email' => env('ORDER_ALERT_EMAIL'),
     ],
 
+    'micorreo' => [
+        'base_url' => env('MICORREO_BASE_URL'),
+        'user' => env('MICORREO_USER'),
+        'password' => env('MICORREO_PASSWORD'),
+        'customer_id' => env('MICORREO_CUSTOMER_ID'),
+        'origin_postal_code' => env('MICORREO_ORIGIN_POSTAL_CODE', '1416'),
+        'timeout' => (int) env('MICORREO_TIMEOUT', 5),
+        'token_cache_ttl' => (int) env('MICORREO_TOKEN_CACHE_TTL', 7200),
+    ],
+
     'shipping' => [
         'driver' => env('SHIPPING_DRIVER', 'unavailable'),
         'fake_price' => (int) env('SHIPPING_FAKE_PRICE', 8000),
