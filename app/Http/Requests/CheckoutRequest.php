@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\ProvinciasCorreo;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -40,7 +41,7 @@ class CheckoutRequest extends FormRequest
             'shipping' => ['required', 'array'],
             'shipping.postal_code' => ['required', 'string', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
             'shipping.method' => ['required', 'string', Rule::in(['domicilio', 'sucursal'])],
-            'shipping.province' => ['nullable', 'string', 'max:80'],
+            'shipping.province' => ['nullable', Rule::enum(ProvinciasCorreo::class)],
             'shipping.city' => ['nullable', 'string', 'max:80'],
             'shipping.street' => ['nullable', 'string', 'max:120'],
             'shipping.street_number' => ['nullable', 'string', 'max:20'],
@@ -121,6 +122,7 @@ class CheckoutRequest extends FormRequest
             'shipping.postal_code.regex' => 'El código postal no es válido.',
             'shipping.method.required' => 'Elegí el método de envío.',
             'shipping.method.in' => 'El método de envío no es válido.',
+            'shipping.province.enum' => 'Elegí una provincia de la lista.',
             'accepted_policies.accepted' => 'Tenés que aceptar las políticas de envíos y devoluciones.',
             'subtotal.prohibited' => 'El precio lo calcula el servidor.',
             'total.prohibited' => 'El precio lo calcula el servidor.',

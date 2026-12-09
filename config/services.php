@@ -57,6 +57,8 @@ return [
     'shipping' => [
         'driver' => env('SHIPPING_DRIVER', 'unavailable'),
         'fake_price' => (int) env('SHIPPING_FAKE_PRICE', 8000),
+        // Estrategia de empaquetado para cotizar varios ítems. Hoy: 'conservative'.
+        'packaging' => env('SHIPPING_PACKAGING', 'conservative'),
     ],
 
 ];

@@ -201,7 +201,7 @@ class MiCorreoClientTest extends TestCase
     {
         $this->seed(CatalogSeeder::class);
         $variant = ProductVariant::query()->with('product')->firstOrFail();
-        $variant->product->forceFill(['weight_grams' => 30, 'width_cm' => 15, 'height_cm' => 20])->save();
+        $variant->product->forceFill(['weight_grams' => 30, 'width_cm' => 15, 'height_cm' => 20, 'length_cm' => 3])->save();
 
         Http::fake([
             '*/token' => Http::response(['token' => 'tk']),

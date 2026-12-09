@@ -13,6 +13,7 @@ type ProductPayload = {
     weightGrams: number | null;
     widthCm: number | null;
     heightCm: number | null;
+    lengthCm: number | null;
 } | null;
 
 type VariantRow = {

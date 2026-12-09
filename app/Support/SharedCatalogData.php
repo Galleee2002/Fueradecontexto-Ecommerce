@@ -55,6 +55,14 @@ class SharedCatalogData
             ->all();
     }
 
+    /**
+     * @return list<array{code: string, name: string}>
+     */
+    public static function provinces(): array
+    {
+        return ProvinciasCorreo::options();
+    }
+
     public static function shippingFreeFrom(): int
     {
         return Setting::integer('shipping_free_from');

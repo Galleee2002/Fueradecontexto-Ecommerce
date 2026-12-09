@@ -29,6 +29,9 @@ class CatalogSeeder extends Seeder
             ->where('name', 'Gorra')
             ->update(['name' => 'Gorra trucker']);
 
+        // PENDIENTE (la dueña): `length_cm` (grosor plegado) de todas las prendas y peso/medidas del
+        // cubrecalzado van en null. Hay que completarlos (admin de productos) antes de habilitar
+        // envíos con SHIPPING_DRIVER=micorreo; sin esos datos la cotización falla a propósito.
         // Tipos: code, nombre, base, personalizable, varias estampas, talles, peso g, ancho cm, alto cm, recargo fijo estampa|null
         $tipos = [
             ['remera', 'Remera', 20000, true, true, self::TALLES, 30, 15, 20, null],

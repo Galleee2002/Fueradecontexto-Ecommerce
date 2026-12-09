@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\UpdateOrderNoteRequest;
 use App\Http\Requests\Admin\UpdateOrderStatusRequest;
 use App\Models\Order;
 use App\Services\OrderStatusService;
+use App\Support\ProvinciasCorreo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -71,6 +72,9 @@ class OrderController extends Controller
                 'shippingMethod' => $order->shipping_method,
                 'postalCode' => $order->postal_code,
                 'province' => $order->province,
+                'provinceName' => $order->province !== null
+                    ? (ProvinciasCorreo::tryFrom($order->province)?->label() ?? $order->province)
+                    : null,
                 'city' => $order->city,
                 'street' => $order->street,
                 'streetNumber' => $order->street_number,

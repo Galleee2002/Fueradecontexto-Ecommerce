@@ -25,6 +25,7 @@ class UpdateProductRequest extends FormRequest
             'weight_grams' => ['nullable', 'integer', 'min:1'],
             'width_cm' => ['nullable', 'integer', 'min:1'],
             'height_cm' => ['nullable', 'integer', 'min:1'],
+            'length_cm' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

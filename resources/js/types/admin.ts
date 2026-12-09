@@ -43,6 +43,7 @@ export type AdminProductFormPayload = {
     weightGrams: number | null;
     widthCm: number | null;
     heightCm: number | null;
+    lengthCm: number | null;
 } | null;
 
 export type AdminVariantRow = {
@@ -137,6 +138,7 @@ export type AdminOrderDetail = {
     shippingMethod: 'domicilio' | 'sucursal';
     postalCode: string;
     province: string | null;
+    provinceName: string | null;
     city: string | null;
     street: string | null;
     streetNumber: string | null;

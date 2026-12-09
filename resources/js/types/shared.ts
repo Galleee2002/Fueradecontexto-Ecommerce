@@ -26,6 +26,11 @@ export type PrintSizeOption = {
     };
 };
 
+export type ProvinceOption = {
+    code: string;
+    name: string;
+};
+
 export type AuthUser = {
     id: number;
     is_admin: boolean;
@@ -38,6 +43,7 @@ export type SharedProps = {
     printZones: PrintZoneOption[];
     printSizes: PrintSizeOption[];
     shippingFreeFrom: number;
+    provinces: ProvinceOption[];
     flash: {
         success: string | null;
         desactivado: string | null;

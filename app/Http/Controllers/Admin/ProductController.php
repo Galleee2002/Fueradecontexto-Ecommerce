@@ -78,6 +78,7 @@ class ProductController extends Controller
                 'weightGrams' => $product->weight_grams,
                 'widthCm' => $product->width_cm,
                 'heightCm' => $product->height_cm,
+                'lengthCm' => $product->length_cm,
             ],
             'variants' => $product->variants->map(fn ($variant) => [
                 'id' => $variant->id,

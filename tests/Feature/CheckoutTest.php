@@ -12,6 +12,7 @@ use App\Models\ProductType;
 use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Services\MercadoPago\FakeMercadoPagoGateway;
+use App\Support\ProvinciasCorreo;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -165,6 +166,62 @@ class CheckoutTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_provincia_invalida_devuelve_422_sin_pedido(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $payload = $this->payloadBase($variant);
+
+        foreach (['CABA', 'I', 'ZZ', 'c'] as $invalida) {
+            $payload['shipping']['province'] = $invalida;
+
+            $this->postJson('/checkout', $payload)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['shipping.province']);
+        }
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_provincia_valida_se_guarda_como_codigo(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $payload = $this->payloadBase($variant);
+        $payload['shipping']['province'] = 'X';
+
+        $response = $this->postJson('/checkout', $payload)->assertCreated();
+
+        $order = Order::query()->where('public_token', $response->json('public_token'))->firstOrFail();
+        $this->assertSame('X', $order->province);
+        $this->assertSame('Córdoba', ProvinciasCorreo::from($order->province)->label());
+    }
+
+    public function test_domicilio_exige_provincia(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $payload = $this->payloadBase($variant);
+        unset($payload['shipping']['province']);
+
+        $this->postJson('/checkout', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['shipping.province']);
+    }
+
+    public function test_sucursal_no_pide_provincia(): void
+    {
+        $variant = $this->variante('cubrecalzado');
+        $payload = $this->payloadBase($variant);
+        $payload['shipping'] = [
+            'postal_code' => '1416',
+            'method' => 'sucursal',
+            'branch_id' => 'S1',
+            'branch_name' => 'Sucursal Centro',
+        ];
+
+        $response = $this->postJson('/checkout', $payload)->assertCreated();
+
+        $this->assertNull(Order::query()->where('public_token', $response->json('public_token'))->value('province'));
+    }
+
     public function test_rechaza_imagen_ya_reclamada(): void
     {
         $variant = $this->variante('remera');
@@ -208,7 +265,7 @@ class CheckoutTest extends TestCase
             'shipping' => [
                 'postal_code' => '1416',
                 'method' => 'domicilio',
-                'province' => 'CABA',
+                'province' => 'C',
                 'city' => 'CABA',
                 'street' => 'Falsa',
                 'street_number' => '123',

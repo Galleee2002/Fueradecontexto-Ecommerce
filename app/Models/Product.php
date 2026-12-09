@@ -14,7 +14,7 @@ class Product extends Model
 {
     protected $fillable = [
         'product_type_id', 'name', 'description', 'active',
-        'weight_grams', 'width_cm', 'height_cm',
+        'weight_grams', 'width_cm', 'height_cm', 'length_cm',
     ];
 
     protected function casts(): array
@@ -25,6 +25,7 @@ class Product extends Model
             'weight_grams' => 'integer',
             'width_cm' => 'integer',
             'height_cm' => 'integer',
+            'length_cm' => 'integer',
         ];
     }
 

@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
             'printZones' => fn () => SharedCatalogData::printZones(),
             'printSizes' => fn () => SharedCatalogData::printSizes(),
             'shippingFreeFrom' => fn () => SharedCatalogData::shippingFreeFrom(),
+            'provinces' => fn () => SharedCatalogData::provinces(),
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'desactivado' => $request->session()->get('desactivado'),

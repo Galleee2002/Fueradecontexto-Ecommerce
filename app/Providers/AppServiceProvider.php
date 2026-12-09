@@ -6,6 +6,8 @@ use App\Contracts\MercadoPagoGateway;
 use App\Contracts\ShippingPricer;
 use App\Services\MercadoPago\SdkMercadoPagoGateway;
 use App\Services\Shipping\FakeShippingPricer;
+use App\Services\Shipping\Packaging\ConservativePackaging;
+use App\Services\Shipping\Packaging\PackagingStrategy;
 use App\Services\Shipping\MiCorreoShippingPricer;
 use App\Services\Shipping\UnavailableShippingPricer;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,6 +28,13 @@ class AppServiceProvider extends ServiceProvider
                 'fake' => new FakeShippingPricer,
                 'micorreo' => $this->app->make(MiCorreoShippingPricer::class),
                 default => new UnavailableShippingPricer,
+            };
+        });
+
+        $this->app->bind(PackagingStrategy::class, function () {
+            return match (config('services.shipping.packaging')) {
+                'conservative' => new ConservativePackaging,
+                default => throw new \RuntimeException('SHIPPING_PACKAGING no es válido: '.config('services.shipping.packaging')),
             };
         });
 

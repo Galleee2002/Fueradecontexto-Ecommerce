@@ -304,7 +304,7 @@ class PricingTest extends TestCase
             'shipping' => [
                 'postal_code' => '1416',
                 'method' => 'domicilio',
-                'province' => 'CABA',
+                'province' => 'C',
                 'city' => 'CABA',
                 'street' => 'Falsa',
                 'street_number' => '123',
