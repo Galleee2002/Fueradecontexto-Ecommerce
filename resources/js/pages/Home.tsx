@@ -1,16 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowRight, Clock, CreditCard, Shirt, Truck, type LucideIcon } from 'lucide-react';
+import { HowItWorks } from '../components/HowItWorks';
 import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
 import { formatPesos } from '../lib/money';
 import type { SharedProps } from '../types';
-
-const garments = [
-    { name: 'Remeras', detail: 'Con estampa' },
-    { name: 'Buzos', detail: 'Cuello redondo y con capucha' },
-    { name: 'Gorras', detail: 'Trucker y gabardina' },
-    { name: 'Cubrecalzados', detail: 'Sin estampa' },
-] as const;
 
 type BenefitIconName = 'truck' | 'card' | 'clock' | 'shirt';
 
@@ -57,14 +51,14 @@ export default function Home() {
                                 href="/catalogo"
                                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-6 py-3 text-sm font-medium text-paper"
                             >
-                                Ver catálogo
+                                Ver productos
                                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                             </Link>
                             <a
                                 href="#envios"
                                 className="rounded-full border border-accent px-6 py-3 text-sm font-medium text-accent"
                             >
-                                Cómo personalizar
+                                Conocenos un poco más
                             </a>
                         </div>
                     </div>
@@ -104,22 +98,7 @@ export default function Home() {
             </section>
             </div>
 
-            <section className="bg-paper px-4 py-14 text-ink md:px-10 md:py-20">
-                <h2 className="text-3xl font-bold tracking-tight">Prendas</h2>
-                <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {garments.map((garment) => (
-                        <li key={garment.name}>
-                            <Link
-                                href="/catalogo"
-                                className="flex h-full flex-col justify-end rounded-2xl border border-ink/15 px-5 py-8"
-                            >
-                                <span className="text-xl font-bold tracking-tight">{garment.name}</span>
-                                <span className="mt-2 text-sm">{garment.detail}</span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            </section>
+            <HowItWorks />
 
             <SiteFooter />
         </div>
