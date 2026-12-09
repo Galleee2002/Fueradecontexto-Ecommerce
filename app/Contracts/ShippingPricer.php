@@ -2,13 +2,17 @@
 
 namespace App\Contracts;
 
+use App\Data\ShippingOption;
+use App\Support\ProvinciasCorreo;
+
 /**
- * Cotiza el costo de un método de envío. B5 lo implementa con Correo Argentino.
+ * Cotiza las opciones de envío disponibles. B5 lo implementa con Correo Argentino.
  */
 interface ShippingPricer
 {
     /**
      * @param  array<int, array<string, mixed>>  $items
+     * @return list<ShippingOption>
      */
-    public function price(string $postalCode, string $method, array $items): int;
+    public function quote(string $postalCode, array $items, ?ProvinciasCorreo $province = null): array;
 }

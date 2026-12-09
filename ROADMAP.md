@@ -20,7 +20,7 @@ Fuente de verdad del alcance: [CLAUDE.md](CLAUDE.md). Si este documento y CLAUDE
 | 1 | Catálogo con variantes, talle, color y stock | B2 | F2 |
 | 2 | Configurador con estampa, tamaño, ubicación y vista previa | B3 | F3 |
 | 3 | Carrito y checkout con Mercado Pago | B4, B6 | F4, F5 |
-| 4 | Cotización de envío con Correo Argentino | B5 | F5 |
+| 4 | Cotización de envío con Correo Argentino | B5, B5b | F5 |
 | 5 | Panel de administración básico | B8 | F6 |
 | Transversal | Pedidos y postventa | B7 | F6, F7 |
 | Base | Entorno y base visual | B1 | F1 |
@@ -170,8 +170,8 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 - La integración real va detrás de una interfaz `ShippingProvider`. Mientras no haya credenciales, una implementación de prueba devuelve tarifas fijas. Cambiar de una a otra es solo cambiar el binding en el service provider.
 - Cotizaciones en caché 10 minutos con `Cache::remember`, con clave `shipping:{cp}:{hash de items}`.
 - Endpoint `POST /envios/cotizar` con `postal_code`: alfanumérico de hasta 8 caracteres.
-- Entrega estimada: 4 a 7 días hábiles.
-- La opción `sucursal` incluye la lista de sucursales `{ id, name, address }` para que el cliente elija una.
+- Cada opción devuelve `{ method, price, min_days, max_days, branches }`. Los días salen de la cotización de Correo Argentino (`deliveryTimeMin`/`deliveryTimeMax`), sin valores fijos.
+- La opción `sucursal` incluye la lista de sucursales `{ id, name, address, latitude, longitude }` (de `/agencies`, solo activas con recepción de paquetes). Si no hay sucursales o no se puede determinar la provincia, solo se devuelve `domicilio`. Con CPA la provincia sale de la primera letra; con CP numérico se usa la provincia informada.
 
 **Comportamiento esperado:**
 - Código postal inválido: 422.
@@ -180,11 +180,29 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 - Sin cotización válida no se crea el pedido.
 
 **Cumplimiento:**
-- [ ] La cotización devuelve domicilio y sucursal con 4 a 7 días hábiles.
+- [ ] La cotización devuelve domicilio y sucursal con los días según la cotización de Correo Argentino.
 - [ ] Tests de código postal inválido, timeout y envío gratis.
 - [ ] Con credenciales reales, una cotización desde 1416 responde.
 
 **Bloqueado por:** credenciales de Correo Argentino, y peso y medidas por prenda.
+
+### B5b. Importación y seguimiento de envíos: 🔄
+**Objetivo:** cargar los pedidos pagados en MiCorreo y consultar su seguimiento.
+
+**Especificación técnica:**
+- `MiCorreoClient::importShipment()` (`POST /shipping/import`) y `tracking()` (`/shipping/tracking`, GET con cuerpo JSON; confirmar con Correo).
+- `ShipmentImporter` arma el body (`extOrderId` = `public_token`, destinatario, tipo de entrega, sucursal o domicilio, paquete y valor declarado).
+- Valor declarado según `MICORREO_DECLARED_VALUE_MODE`: `order` (subtotal del pedido, sin envío) o `garment` (precio base actual de las prendas × cantidad, sin recargos de estampa).
+- Comando `php artisan shipping:import {order}` (id o `public_token`), solo con `MICORREO_IMPORT_ENABLED=true`.
+
+**Comportamiento esperado:**
+- Rechaza pedidos `pending_payment` y `cancelled`. No cambia estados ni toca el webhook.
+- Un pedido ya importado devuelve "Este pedido ya fue importado en Correo Argentino."
+
+**Cumplimiento:**
+- [x] Tests con `Http::fake` de body (domicilio y sucursal), valor declarado, duplicado, tracking y comando.
+- [ ] Etiqueta y cancelación: pendientes de confirmar con Correo.
+- [ ] Conectar la importación al pago aprobado (B6/B7) cuando lo confirme la dueña.
 
 ### B6. Pagos con Mercado Pago: 🔄
 **Objetivo:** cobrar el pedido completo por adelantado con Checkout Pro.
@@ -366,7 +384,7 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
   - **Si es domicilio:** provincia, localidad, calle y número. Piso/depto y aclaraciones son opcionales.
   - **Si es sucursal:** la sucursal elegida de la lista que devuelve B5.
   - **Políticas:** aceptación de envíos y devoluciones (propuesta).
-- Al cambiar el código postal (debounce de 500 ms) se llama a `POST /envios/cotizar` (B5).
+- Al cambiar el código postal (debounce de 500 ms) se llama a `POST /envios/cotizar` (B5). Los días de entrega se muestran según la cotización.
 - Al enviar, `POST /checkout` devuelve la URL de Checkout Pro y el front redirige con `Inertia.location()`.
 - `/checkout/aprobado`, `/checkout/pendiente` y `/checkout/error` leen el estado real del pedido usando `public_token`. No confían en los parámetros de la URL de retorno de Mercado Pago.
 
@@ -410,7 +428,7 @@ El test de que agregar estampas no cambia el stock quedó cerrado en B3.
 - El footer enlaza a las tres.
 
 **Comportamiento esperado:**
-- **Envíos:** entrega estimada de 4 a 7 días hábiles, a domicilio o a sucursal. Envío gratis desde $50.000.
+- **Envíos:** entrega estimada según la cotización de Correo Argentino (días hábiles), a domicilio o a sucursal. Envío gratis desde $50.000.
 - **Devoluciones:** solo por error de estampado o desperfecto de la prenda.
 - **Mayoristas:** contacto directo con la dueña. No hay formulario.
 
@@ -434,7 +452,7 @@ Los pendientes no frenan el desarrollo. Se trabaja con valores provisorios y con
 | Colores de variantes de prenda | B2, F2 | Lista editable |
 | Tamaño máx. en mangas | B3 | ✅ `35x10` (manga only) + `10cm` |
 | Hosting y presupuesto | Despliegue | Desarrollo local |
-| Documento (DNI) del destinatario | B5, F5 | Confirmar si lo exige Correo Argentino |
+| Documento (DNI) del destinatario | B5, F5 | No requerido por `/shipping/import` según el manual. Confirmar con Correo si lo exige para la etiqueta. |
 | Stock agotado antes de aprobar el pago | B6 | ✅ `needs_review` + `OrderNeedsReview` a `ORDER_ALERT_EMAIL` |
 | Límite de estampas por prenda | B3 | ✅ Sin límite en ninguna prenda personalizable |
 | Resolución mínima de la imagen | B3 | 150 dpi (propuesta) |

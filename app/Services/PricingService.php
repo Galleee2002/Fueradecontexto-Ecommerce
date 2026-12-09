@@ -7,6 +7,7 @@ use App\Models\PrintSize;
 use App\Models\ProductType;
 use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Support\ProvinciasCorreo;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +24,7 @@ class PricingService
 
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @param  array{postal_code?: string, method?: string}|null  $shipping
+     * @param  array{postal_code?: string, method?: string, province?: string}|null  $shipping
      * @return array{
      *     subtotal: int,
      *     shipping_cost: int,
@@ -150,7 +151,7 @@ class PricingService
 
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @param  array{postal_code?: string, method?: string}|null  $shipping
+     * @param  array{postal_code?: string, method?: string, province?: string}|null  $shipping
      */
     private function resolveShippingCost(int $subtotal, array $items, ?array $shipping): int
     {
@@ -178,10 +179,20 @@ class PricingService
             throw new ValidationException($validator);
         }
 
-        return $this->shippingPricer->price(
+        $options = $this->shippingPricer->quote(
             $shipping['postal_code'],
-            $shipping['method'],
             $items,
+            ProvinciasCorreo::tryFrom($shipping['province'] ?? ''),
         );
+
+        foreach ($options as $option) {
+            if ($option->method === $shipping['method']) {
+                return $option->price;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'shipping.method' => 'Ese método de envío no está disponible para el código postal indicado.',
+        ]);
     }
 }

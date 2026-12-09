@@ -52,6 +52,8 @@ return [
         'origin_postal_code' => env('MICORREO_ORIGIN_POSTAL_CODE', '1416'),
         'timeout' => (int) env('MICORREO_TIMEOUT', 5),
         'token_cache_ttl' => (int) env('MICORREO_TOKEN_CACHE_TTL', 7200),
+        'import_enabled' => (bool) env('MICORREO_IMPORT_ENABLED', false),
+        'declared_value_mode' => env('MICORREO_DECLARED_VALUE_MODE', 'order'),
     ],
 
     'shipping' => [

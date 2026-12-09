@@ -197,7 +197,7 @@ class MiCorreoClientTest extends TestCase
         }
     }
 
-    public function test_el_pricer_devuelve_el_precio_del_tipo_pedido(): void
+    public function test_el_pricer_devuelve_domicilio_y_sucursal_con_sus_precios(): void
     {
         $this->seed(CatalogSeeder::class);
         $variant = ProductVariant::query()->with('product')->firstOrFail();
@@ -205,16 +205,21 @@ class MiCorreoClientTest extends TestCase
 
         Http::fake([
             '*/token' => Http::response(['token' => 'tk']),
+            '*/agencies*' => Http::response([[
+                'code' => 'S1', 'name' => 'Sucursal Uno', 'status' => 'ACTIVE', 'services' => ['packageReception' => true],
+            ]]),
             '*/rates' => Http::response(['rates' => [
-                ['deliveredType' => 'D', 'price' => 7000.4],
-                ['deliveredType' => 'S', 'price' => 5000],
+                ['deliveredType' => 'D', 'price' => 7000.4, 'deliveryTimeMin' => '3', 'deliveryTimeMax' => '6'],
+                ['deliveredType' => 'S', 'price' => 5000, 'deliveryTimeMin' => '2', 'deliveryTimeMax' => '5'],
             ]]),
         ]);
 
-        $price = app(MiCorreoShippingPricer::class)
-            ->price('5000', 'sucursal', [['variant_id' => $variant->id, 'quantity' => 2]]);
+        $options = app(MiCorreoShippingPricer::class)
+            ->quote('5000', [['variant_id' => $variant->id, 'quantity' => 2]], ProvinciasCorreo::Cordoba);
 
-        $this->assertSame(5000, $price);
+        $this->assertSame(['domicilio', 'sucursal'], array_map(fn ($o) => $o->method, $options));
+        $this->assertSame(7001, $options[0]->price);
+        $this->assertSame(5000, $options[1]->price);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rates')
             && $r['dimensions']['weight'] === 60
             && $r['deliveredType'] === 'S');

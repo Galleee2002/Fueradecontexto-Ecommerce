@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
 /**
- * Cliente de la API MiCorreo (solo /token, /rates y /agencies).
+ * Cliente de la API MiCorreo (/token, /rates, /agencies, /shipping/import y /shipping/tracking).
  * Las credenciales viven en config/services.php (env). Nunca se loguean ni se devuelven.
  */
 class MiCorreoClient
@@ -81,6 +81,28 @@ class MiCorreoClient
     }
 
     /**
+     * Importa un envío en MiCorreo. No se cachea ni se reintenta ante duplicados.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<int|string, mixed>
+     */
+    public function importShipment(array $data): array
+    {
+        return $this->request('post', '/shipping/import', [
+            'customerId' => (string) config('services.micorreo.customer_id'),
+            ...$data,
+        ]);
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    public function tracking(string $shippingId): array
+    {
+        return $this->request('get-json', '/shipping/tracking', ['shippingId' => $shippingId]);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<int|string, mixed>
      */
@@ -93,7 +115,12 @@ class MiCorreoClient
             $http = $this->http()->withToken($this->token());
 
             try {
-                $response = $method === 'get' ? $http->get($path, $data) : $http->post($path, $data);
+                $response = match ($method) {
+                    'get' => $http->get($path, $data),
+                    // Confirmar con Correo: el manual lo documenta como GET con cuerpo.
+                    'get-json' => $http->withBody(json_encode($data), 'application/json')->send('GET', $path),
+                    default => $http->post($path, $data),
+                };
             } catch (ConnectionException $e) {
                 throw new MiCorreoException(previous: $e);
             }
@@ -180,6 +207,12 @@ class MiCorreoClient
 
     private function exceptionFor(Response $response): MiCorreoException
     {
+        $message = $response->json('message');
+
+        if (is_string($message) && str_contains(mb_strtolower($message), 'ya fue importada')) {
+            return new MiCorreoException('Este pedido ya fue importado en Correo Argentino.');
+        }
+
         return match (true) {
             $response->status() === 402 => new MiCorreoException('Correo Argentino no pudo cotizar este envío. Revisá el código postal.'),
             $response->status() === 429 => new MiCorreoException('Correo Argentino está recibiendo demasiadas consultas. Intentá de nuevo en unos minutos.'),

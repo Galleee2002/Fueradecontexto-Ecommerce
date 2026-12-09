@@ -45,7 +45,7 @@ class ShippingDataTest extends TestCase
         $item = ['variant_id' => $this->cubrecalzado()->id, 'quantity' => 2];
 
         try {
-            app(MiCorreoShippingPricer::class)->price('5000', 'domicilio', [$item]);
+            app(MiCorreoShippingPricer::class)->quote('5000', [$item]);
             $this->fail('Debió lanzar ShippingDataMissingException.');
         } catch (ShippingDataMissingException $e) {
             $this->assertStringContainsString('Cubrecalzado', $e->getMessage());
@@ -62,13 +62,13 @@ class ShippingDataTest extends TestCase
 
         Http::fake([
             '*/token' => Http::response(['token' => 'tk']),
-            '*/rates' => Http::response(['rates' => [['deliveredType' => 'D', 'price' => 6000]]]),
+            '*/rates' => Http::response(['rates' => [['deliveredType' => 'D', 'price' => 6000, 'deliveryTimeMin' => 3, 'deliveryTimeMax' => 6]]]),
         ]);
 
-        $price = app(MiCorreoShippingPricer::class)
-            ->price('5000', 'domicilio', [['variant_id' => $variant->id, 'quantity' => 2]]);
+        $options = app(MiCorreoShippingPricer::class)
+            ->quote('5000', [['variant_id' => $variant->id, 'quantity' => 2]]);
 
-        $this->assertSame(6000, $price);
+        $this->assertSame(6000, $options[0]->price);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rates')
             && $r['dimensions'] === ['weight' => 200, 'height' => 25, 'width' => 20, 'length' => 16]);
     }
@@ -81,6 +81,6 @@ class ShippingDataTest extends TestCase
 
         $this->expectException(ShippingDataMissingException::class);
 
-        app(MiCorreoShippingPricer::class)->price('5000', 'domicilio', [['variant_id' => $variant->id, 'quantity' => 1]]);
+        app(MiCorreoShippingPricer::class)->quote('5000', [['variant_id' => $variant->id, 'quantity' => 1]]);
     }
 }

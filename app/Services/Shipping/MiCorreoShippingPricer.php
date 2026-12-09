@@ -3,76 +3,80 @@
 namespace App\Services\Shipping;
 
 use App\Contracts\ShippingPricer;
+use App\Data\ShippingBranch;
+use App\Data\ShippingOption;
 use App\Exceptions\MiCorreoException;
 use App\Exceptions\ShippingDataMissingException;
-use App\Models\ProductVariant;
+use App\Exceptions\ShippingProvinceUnknownException;
 use App\Services\MiCorreo\MiCorreoClient;
-use App\Services\Shipping\Packaging\PackagingStrategy;
+use App\Support\ProvinciasCorreo;
 
 /**
  * Cotiza con MiCorreo. Solo se usa con SHIPPING_DRIVER=micorreo.
- * El paquete lo arma la PackagingStrategy activa (config services.shipping.packaging).
+ * El paquete lo arma ShippingPackageBuilder (PackagingStrategy activa).
  */
 class MiCorreoShippingPricer implements ShippingPricer
 {
     public function __construct(
         private MiCorreoClient $client,
-        private PackagingStrategy $packaging,
+        private ShippingPackageBuilder $packages,
+        private BranchLocator $locator,
     ) {}
 
     /**
+     * Domicilio siempre; sucursal solo si hay sucursales disponibles.
+     *
      * @param  array<int, array<string, mixed>>  $items
+     * @return list<ShippingOption>
      *
      * @throws ShippingDataMissingException si algún producto no tiene peso o medidas
+     * @throws MiCorreoException
      */
-    public function price(string $postalCode, string $method, array $items): int
+    public function quote(string $postalCode, array $items, ?ProvinciasCorreo $province = null): array
     {
-        $variants = ProductVariant::query()
-            ->with('product')
-            ->whereIn('id', array_column($items, 'variant_id'))
-            ->get()
-            ->keyBy('id');
+        $package = $this->packages->build($items);
 
-        $packable = [];
-        $missing = [];
+        $options = [$this->option('domicilio', 'D', $postalCode, $package)];
 
-        foreach ($items as $item) {
-            $product = $variants->get($item['variant_id'])?->product;
-
-            if ($product === null) {
-                throw new MiCorreoException;
-            }
-
-            if (! $product->weight_grams || ! $product->width_cm || ! $product->height_cm || ! $product->length_cm) {
-                $missing[] = $product->name;
-
-                continue;
-            }
-
-            $packable[] = [
-                'weight_grams' => $product->weight_grams,
-                'width_cm' => $product->width_cm,
-                'height_cm' => $product->height_cm,
-                'length_cm' => $product->length_cm,
-                'quantity' => (int) $item['quantity'],
-            ];
+        try {
+            $branches = $this->locator->branches($this->locator->provinceFor($postalCode, $province));
+        } catch (ShippingProvinceUnknownException) {
+            $branches = [];
         }
 
-        if ($missing !== []) {
-            throw ShippingDataMissingException::forProducts($missing);
+        if ($branches !== []) {
+            $options[] = $this->option('sucursal', 'S', $postalCode, $package, $branches);
         }
 
-        $package = $this->packaging->pack($packable);
+        return $options;
+    }
 
-        $type = $method === 'sucursal' ? 'S' : 'D';
+    /**
+     * @param  array{weight: int, height: int, width: int, length: int}  $package
+     * @param  list<ShippingBranch>  $branches
+     */
+    private function option(string $method, string $type, string $postalCode, array $package, array $branches = []): ShippingOption
+    {
         $response = $this->client->rates(
             $postalCode, $type, $package['weight'], $package['height'], $package['width'], $package['length'],
         );
 
         foreach ($response['rates'] ?? [] as $rate) {
-            if (($rate['deliveredType'] ?? $type) === $type && is_numeric($rate['price'] ?? null)) {
-                return (int) ceil((float) $rate['price']);
+            if (($rate['deliveredType'] ?? $type) !== $type || ! is_numeric($rate['price'] ?? null)) {
+                continue;
             }
+
+            if (! is_numeric($rate['deliveryTimeMin'] ?? null) || ! is_numeric($rate['deliveryTimeMax'] ?? null)) {
+                throw new MiCorreoException('Correo Argentino no informó el plazo de entrega de este envío.');
+            }
+
+            return new ShippingOption(
+                $method,
+                (int) ceil((float) $rate['price']),
+                (int) $rate['deliveryTimeMin'],
+                (int) $rate['deliveryTimeMax'],
+                $branches,
+            );
         }
 
         throw new MiCorreoException;

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Contracts\ShippingPricer;
+use App\Data\ShippingOption;
 use App\Http\Requests\CheckoutRequest;
 use App\Models\DesignImage;
 use App\Models\PrintSize;
@@ -10,6 +11,7 @@ use App\Models\ProductType;
 use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Services\PricingService;
+use App\Support\ProvinciasCorreo;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -323,11 +325,14 @@ class PricingTest extends TestCase
         {
             public function __construct(private int &$llamadas, private int $tarifa) {}
 
-            public function price(string $postalCode, string $method, array $items): int
+            public function quote(string $postalCode, array $items, ?ProvinciasCorreo $province = null): array
             {
                 $this->llamadas++;
 
-                return $this->tarifa;
+                return [
+                    new ShippingOption('domicilio', $this->tarifa, 4, 7),
+                    new ShippingOption('sucursal', $this->tarifa, 4, 7),
+                ];
             }
         };
     }
